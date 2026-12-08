@@ -53,11 +53,18 @@ class InputMonitor:
                 return None
             return digest(sorted((p["id"], p["last_enqueued_sequence_number"]) for p in partitions))
         fs = self.storage.get_file_system_client("landing")
-        paths = sorted(
-            p.name
-            for p in fs.get_paths(path=f"{prefix(self.account)}/{source}/ready", recursive=True)
-            if not p.is_directory and p.name.endswith("/manifest.json")
-        )
+        from azure.core.exceptions import ResourceNotFoundError
+
+        try:
+            paths = sorted(
+                p.name
+                for p in fs.get_paths(path=f"{prefix(self.account)}/{source}/ready", recursive=True)
+                if not p.is_directory and p.name.endswith("/manifest.json")
+            )
+        except ResourceNotFoundError as error:
+            if error.error_code != "PathNotFound":
+                raise
+            return None  # A new environment has no ready directory until its first upload.
         return digest(paths) if paths else None
 
     def close(self):

@@ -82,3 +82,24 @@ class WatchTests(unittest.TestCase):
                 factory.return_value.fingerprint.assert_not_called()
             self.assertEqual(result["session_starts"], 0)
             workspace.run_source.assert_not_called()
+
+
+class EmptyEnvironmentTests(unittest.TestCase):
+    def test_missing_ready_directory_is_empty_but_missing_container_is_an_error(self):
+        from azure.core.exceptions import ResourceNotFoundError
+
+        from retail.source_scheduler import InputMonitor
+
+        monitor = InputMonitor.__new__(InputMonitor)
+        monitor.account = {"environment": "qa"}
+        monitor.storage = Mock()
+        error = ResourceNotFoundError("not uploaded yet")
+        error.error_code = "PathNotFound"
+        monitor.storage.get_file_system_client.return_value.get_paths.side_effect = error
+        self.assertIsNone(monitor.fingerprint("api"))
+        monitor.storage.get_file_system_client.return_value.get_paths.assert_called_once_with(
+            path="retail/qa/api/ready", recursive=True
+        )
+        error.error_code = "FilesystemNotFound"
+        with self.assertRaises(ResourceNotFoundError):
+            monitor.fingerprint("api")
