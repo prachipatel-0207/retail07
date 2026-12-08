@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "environment": {
+      "enum": [
+        "local",
+        "dev",
+        "qa",
+        "prod"
+      ]
+    },
+    "source_epoch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "start_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "synthetic_product_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "store_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "warehouse_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "customer_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_stock_qty": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reorder_fraction": {
+      "type": "string",
+      "pattern": "^0\\.\\d{4}$|^1\\.0000$"
+    },
+    "lead_time_minutes": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "environment",
+    "source_epoch",
+    "seed",
+    "start_at",
+    "synthetic_product_count",
+    "store_count",
+    "warehouse_count",
+    "customer_count",
+    "target_stock_qty",
+    "reorder_fraction",
+    "lead_time_minutes"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "customers",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "customer_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "full_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "email"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "registered_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "is_active": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "customer_id",
+    "full_name",
+    "email",
+    "registered_at",
+    "is_active",
+    "updated_at"
+  ]
+}

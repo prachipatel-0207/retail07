@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inventory_balances",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "on_hand_qty": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reserved_qty": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unit_cost": {
+      "type": "string",
+      "pattern": "^\\d{1,14}\\.\\d{4}$"
+    },
+    "last_movement_seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "location_id",
+    "product_id",
+    "on_hand_qty",
+    "reserved_qty",
+    "unit_cost",
+    "last_movement_seq",
+    "updated_at"
+  ]
+}

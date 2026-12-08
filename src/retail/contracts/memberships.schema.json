@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "memberships",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "membership_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "customer_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "enrolled_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "tier": {
+      "enum": [
+        "BRONZE",
+        "SILVER",
+        "GOLD"
+      ]
+    },
+    "tier_effective_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "points_balance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "membership_id",
+    "customer_id",
+    "enrolled_at",
+    "tier",
+    "tier_effective_at",
+    "points_balance",
+    "updated_at"
+  ]
+}

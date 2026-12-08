@@ -1,0 +1,72 @@
+name: promote-dev-to-qa
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: retail-trial-promotion
+  cancel-in-progress: false
+jobs:
+  dev:
+    if: github.ref == 'refs/heads/main' && github.repository == 'prachipatel-0207/retail07' && github.actor == 'prachipatel-0207'
+    environment: dev
+    runs-on: [self-hosted, Windows, retail-local]
+    timeout-minutes: 25
+    outputs:
+      release: ${{ steps.build.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare local Python environment
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-bronze.txt -r requirements-sources.txt
+          .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
+      - name: Validate and build the immutable release
+        id: build
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe -m ruff check .
+          if ($LASTEXITCODE -ne 0) { throw 'Lint failed' }
+          .\.venv\Scripts\python.exe -m ruff format --check .
+          if ($LASTEXITCODE -ne 0) { throw 'Format failed' }
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -q
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          $release = "C:\Projects\retail-platform\data\ci\releases\${{ github.sha }}-${{ github.run_id }}"
+          .\.venv\Scripts\python.exe -m retail.release build --path $release
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          "release=$release" >> $env:GITHUB_OUTPUT
+      - name: Deploy DEV definitions without generating DEV transactions
+        shell: pwsh
+        env:
+          RETAIL_DATA_HOME: C:\Projects\retail-platform\data
+        run: .\databricks.ps1 deploy -Environment dev -Release '${{ steps.build.outputs.release }}'
+  qa:
+    needs: dev
+    environment: qa
+    runs-on: [self-hosted, Windows, retail-local]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare local Python environment
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-bronze.txt -r requirements-sources.txt
+          .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
+      - name: Promote the identical wheel and run the bounded four-source test
+        shell: pwsh
+        env:
+          RETAIL_DATA_HOME: C:\Projects\retail-platform\data
+        run: |
+          # Same commit and immutable local release built by the DEV job.
+          .\.venv\Scripts\python.exe -m retail.ci_delivery --release '${{ needs.dev.outputs.release }}'
+          if ($LASTEXITCODE -ne 0) { throw 'QA release acceptance failed' }
+      # PROD remains deliberately blocked in code; approve its rollout separately
+      # after QA acceptance, source setup and production ownership are agreed.

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "barcode": {
+      "type": "string",
+      "pattern": "^(?:\\d{8}|\\d{12,14})$"
+    },
+    "product_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "brand": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "source_record_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    }
+  },
+  "required": [
+    "barcode",
+    "product_name",
+    "brand",
+    "category",
+    "source_record_id"
+  ]
+}

@@ -1,0 +1,7 @@
+# Fixed direct dependencies for this foundation increment.
+# A hash-locked transitive environment can be generated when runtime dependencies settle.
+jsonschema==4.25.1
+ruff==0.14.7
+build==1.3.0
+setuptools==80.9.0
+wheel==0.45.1

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "promotion_products",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "promotion_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "rule_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    }
+  },
+  "required": [
+    "promotion_id",
+    "rule_version",
+    "product_id"
+  ]
+}

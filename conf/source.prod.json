@@ -1,0 +1,8 @@
+{
+  "server": "localhost",
+  "database": "RetailPS07Prod",
+  "odbc_driver": "ODBC Driver 17 for SQL Server",
+  "source_system": "RETAIL_SQL",
+  "source_epoch": "retail-prod-v1",
+  "eventhub_name": "pos-prod"
+}

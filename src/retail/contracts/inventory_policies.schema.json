@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inventory_policies",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "target_stock_qty": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reorder_fraction": {
+      "type": "string",
+      "pattern": "^0\\.\\d{4}$|^1\\.0000$"
+    },
+    "lead_time_minutes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "preferred_supplier_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "is_enabled": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "location_id",
+    "product_id",
+    "target_stock_qty",
+    "reorder_fraction",
+    "lead_time_minutes",
+    "preferred_supplier_id",
+    "is_enabled",
+    "updated_at"
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "products",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "product_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "sku": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "barcode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(?:\\d{8}|\\d{12,14})$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "product_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "brand": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "unit_of_measure": {
+      "enum": [
+        "EA"
+      ]
+    },
+    "list_price": {
+      "type": "string",
+      "pattern": "^\\d{1,16}\\.\\d{2}$"
+    },
+    "unit_cost": {
+      "type": "string",
+      "pattern": "^\\d{1,14}\\.\\d{4}$"
+    },
+    "currency": {
+      "enum": [
+        "INR"
+      ]
+    },
+    "is_active": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "product_id",
+    "sku",
+    "barcode",
+    "product_name",
+    "brand",
+    "category",
+    "unit_of_measure",
+    "list_price",
+    "unit_cost",
+    "currency",
+    "is_active",
+    "updated_at"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "suppliers",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "supplier_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "supplier_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "is_active": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "supplier_id",
+    "supplier_name",
+    "is_active"
+  ]
+}

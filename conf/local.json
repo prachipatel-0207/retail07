@@ -1,0 +1,13 @@
+{
+  "environment": "local",
+  "source_epoch": "retail-simple-v1",
+  "seed": 7,
+  "start_at": "2026-11-01T00:00:00.000Z",
+  "synthetic_product_count": 20,
+  "store_count": 10,
+  "warehouse_count": 2,
+  "customer_count": 1000,
+  "target_stock_qty": 100,
+  "reorder_fraction": "0.1000",
+  "lead_time_minutes": 120
+}

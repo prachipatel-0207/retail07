@@ -1,0 +1,21 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.egg-info": true,
+    ".ruff_cache": true,
+    ".venv": true,
+    "build": true,
+    "dist": true,
+    "generated": true,
+    "archive": true
+  },
+  "search.exclude": {
+    "data": true,
+    "generated": true,
+    "archive": true,
+    ".venv": true,
+    "build": true,
+    "dist": true
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe"
+}

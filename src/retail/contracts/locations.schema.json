@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "locations",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "location_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "location_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "location_type": {
+      "enum": [
+        "STORE",
+        "WAREHOUSE"
+      ]
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "time_zone": {
+      "enum": [
+        "Asia/Kolkata"
+      ]
+    },
+    "open_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "close_date": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "is_active": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "location_id",
+    "location_code",
+    "location_name",
+    "location_type",
+    "region",
+    "time_zone",
+    "open_date",
+    "close_date",
+    "is_active",
+    "updated_at"
+  ]
+}

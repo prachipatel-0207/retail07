@@ -1,0 +1,4 @@
+# Optional source connectivity; no Azure resources are created by installation.
+pyodbc==5.3.0
+azure-eventhub==5.15.1
+websocket-client==1.8.0

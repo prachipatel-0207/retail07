@@ -1,0 +1,37 @@
+name: local-foundation-ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    # Standard hosted compute is free for this public repository. Never use it
+    # automatically if repository visibility changes to private.
+    if: github.event.repository.private == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-dev.txt -r requirements-bronze.txt
+      - run: python -m pip install --no-build-isolation --no-deps -e .
+      - run: python -m ruff check .
+      - run: python -m ruff format --check .
+      - run: python -m unittest discover -s tests -v
+      - run: python -m build --wheel --no-isolation
+      - run: python -m retail generate-reference --config conf/local.json --output generated/ci-reference
+      - run: python -m retail verify-delivery --path generated/ci-reference
+      # No Azure sign-in, persistent cache, artifact storage or cloud job starts.

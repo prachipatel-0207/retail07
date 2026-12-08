@@ -1,0 +1,140 @@
+resources:
+  jobs:
+    bronze_api:
+      parameters:
+      - name: operation
+        default: ingest
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      performance_target: STANDARD
+      environments: &id001
+      - environment_key: retail
+        spec:
+          environment_version: '4'
+          dependencies:
+          - ../dist/*.whl
+      name: retail-bronze-api-${bundle.target}
+      tasks:
+      - task_key: bronze_api
+        max_retries: 0
+        python_wheel_task:
+          package_name: ps07-retail
+          entry_point: retail-bronze
+          parameters:
+          - --operation
+          - "{{job.parameters.operation}}"
+          - --mode
+          - files
+          - --catalog
+          - ${var.catalog}
+          - --landing-root
+          - ${var.landing_root}
+          - --checkpoint-root
+          - ${var.checkpoint_root}
+          - --source-epoch
+          - ${var.source_epoch}
+          - --source-type
+          - api
+        environment_key: retail
+      queue:
+        enabled: false
+      tags:
+        source: api
+        cadence: on-new-api-delivery-min-300s
+    bronze_batch:
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      performance_target: STANDARD
+      environments: *id001
+      name: retail-bronze-batch-${bundle.target}
+      tasks:
+      - task_key: bronze_batch
+        max_retries: 0
+        python_wheel_task:
+          package_name: ps07-retail
+          entry_point: retail-bronze
+          parameters:
+          - --mode
+          - files
+          - --catalog
+          - ${var.catalog}
+          - --landing-root
+          - ${var.landing_root}
+          - --checkpoint-root
+          - ${var.checkpoint_root}
+          - --source-epoch
+          - ${var.source_epoch}
+          - --source-type
+          - batch
+        environment_key: retail
+      queue:
+        enabled: false
+      tags:
+        source: batch
+        cadence: daily-closed-day-delivery
+    bronze_cdc:
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      performance_target: STANDARD
+      environments: *id001
+      name: retail-bronze-cdc-${bundle.target}
+      tasks:
+      - task_key: bronze_cdc
+        max_retries: 0
+        python_wheel_task:
+          package_name: ps07-retail
+          entry_point: retail-bronze
+          parameters:
+          - --mode
+          - files
+          - --catalog
+          - ${var.catalog}
+          - --landing-root
+          - ${var.landing_root}
+          - --checkpoint-root
+          - ${var.checkpoint_root}
+          - --source-epoch
+          - ${var.source_epoch}
+          - --source-type
+          - cdc
+        environment_key: retail
+      queue:
+        enabled: false
+      tags:
+        source: cdc
+        cadence: on-new-cdc-delivery-min-300s
+    bronze_stream:
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      performance_target: STANDARD
+      environments: *id001
+      name: retail-bronze-stream-${bundle.target}
+      tasks:
+      - task_key: bronze_stream
+        max_retries: 0
+        python_wheel_task:
+          package_name: ps07-retail
+          entry_point: retail-bronze
+          parameters:
+          - --mode
+          - stream
+          - --catalog
+          - ${var.catalog}
+          - --landing-root
+          - ${var.landing_root}
+          - --checkpoint-root
+          - ${var.checkpoint_root}
+          - --source-epoch
+          - ${var.source_epoch}
+          - --kafka-bootstrap
+          - ${var.kafka_bootstrap}
+          - --kafka-topic
+          - ${var.kafka_topic}
+          - --service-credential
+          - ${var.service_credential}
+        environment_key: retail
+      queue:
+        enabled: false
+      tags:
+        source: stream
+        cadence: new-events-min-60s

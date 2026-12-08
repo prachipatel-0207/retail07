@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "promotions",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "promotion_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "rule_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "promotion_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "promotion_type": {
+      "enum": [
+        "PERCENT_OFF"
+      ]
+    },
+    "discount_pct": {
+      "type": "string",
+      "pattern": "^\\d{1,16}\\.\\d{2}$"
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "valid_to": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "eligible_channel": {
+      "enum": [
+        "STORE",
+        "ONLINE",
+        "ALL"
+      ]
+    },
+    "minimum_line_gross": {
+      "type": "string",
+      "pattern": "^\\d{1,16}\\.\\d{2}$"
+    },
+    "maximum_line_discount": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{1,16}\\.\\d{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "INACTIVE"
+      ]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "promotion_id",
+    "rule_version",
+    "promotion_name",
+    "promotion_type",
+    "discount_pct",
+    "valid_from",
+    "valid_to",
+    "eligible_channel",
+    "minimum_line_gross",
+    "maximum_line_discount",
+    "status",
+    "updated_at"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "event_time_mode": "simulation",
+  "future_tolerance_seconds": 300,
+  "quarantine_sla_days": 7,
+  "require_batch_controls": true,
+  "freshness_warning_seconds": {
+    "api": 900,
+    "batch": 90000,
+    "stream": 120,
+    "cdc": 120
+  }
+}

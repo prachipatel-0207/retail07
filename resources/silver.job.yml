@@ -1,0 +1,44 @@
+resources:
+  jobs:
+    silver_ingestion:
+      name: retail-silver-${bundle.target}
+      max_concurrent_runs: 1
+      queue:
+        enabled: false
+      timeout_seconds: 1800
+      performance_target: STANDARD
+      parameters:
+      - name: operation
+        default: build
+      - name: correction_uri
+        default: ''
+      tasks:
+      - task_key: silver_model
+        max_retries: 0
+        environment_key: retail
+        python_wheel_task:
+          package_name: ps07-retail
+          entry_point: retail-silver
+          parameters:
+          - --operation
+          - '{{job.parameters.operation}}'
+          - --correction-uri
+          - '{{job.parameters.correction_uri}}'
+          - --catalog
+          - ${var.catalog}
+          - --reference-root
+          - ${var.reference_root}
+          - --checkpoint-root
+          - ${var.checkpoint_root}
+          - --source-epoch
+          - ${var.source_epoch}
+          - --source-system
+          - RETAIL_SQL
+          - --settings-json
+          - ${var.silver_settings}
+      environments:
+      - environment_key: retail
+        spec:
+          environment_version: '4'
+          dependencies:
+          - ../dist/*.whl

@@ -1,0 +1,6 @@
+pyarrow==21.0.0
+deltalake==1.2.1
+azure-storage-file-datalake==12.22.0
+azure-identity==1.25.1
+PyYAML==6.0.3
+tzdata==2025.2

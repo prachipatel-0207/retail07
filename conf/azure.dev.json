@@ -1,0 +1,25 @@
+{
+  "subscription_id": "6e0a1435-e4c9-4900-b0ed-cc79ac57aae8",
+  "resource_group": "retail_platform",
+  "location": "eastus",
+  "storage_account": "stretaildev6e0a1435",
+  "containers": {
+    "landing": "landing",
+    "lakehouse": "lakehouse",
+    "checkpoints": "checkpoints"
+  },
+  "landing_root": "abfss://landing@stretaildev6e0a1435.dfs.core.windows.net/retail/dev",
+  "reference_root": "abfss://landing@stretaildev6e0a1435.dfs.core.windows.net/retail/dev/reference",
+  "checkpoint_root": "abfss://checkpoints@stretaildev6e0a1435.dfs.core.windows.net/retail/dev",
+  "catalog": "retail_dev",
+  "source_epoch": "retail-simple-v1",
+  "databricks_workspace_host": "https://adb-7405604515505888.8.azuredatabricks.net",
+  "databricks_workspace_name": "ps07retail",
+  "databricks_access_connector": "databricks-connector",
+  "databricks_service_credential": "retail_eventhubs_dev",
+  "eventhub_namespace": "eh-retail-dev-6e0a1435",
+  "eventhub_name": "pos-dev",
+  "consumer_group": "bronze-local",
+  "billing_policy": "protected-free-trial-only",
+  "environment": "dev"
+}

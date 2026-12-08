@@ -1,0 +1,15 @@
+{
+  "seed": 17,
+  "online_interval_seconds": [1, 2],
+  "offline_interval_seconds": [1, 2],
+  "publisher_seconds": 1,
+  "cdc_seconds": 2,
+  "ingest_seconds": 3,
+  "batch_check_seconds": 1,
+  "daily_export_time": "00:00:05",
+  "loyalty_api_seconds": 5,
+  "product_api_seconds": 86400,
+  "stock_seconds": 5,
+  "product_api_mode": "cached",
+  "clock_rate": 10
+}

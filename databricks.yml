@@ -1,0 +1,59 @@
+bundle:
+  name: ps07-retail-bronze
+include:
+- resources/bronze.job.yml
+- resources/silver.job.yml
+workspace:
+  root_path: /Shared/.bundle/${bundle.name}/${bundle.target}
+variables:
+  catalog:
+    description: Unity Catalog catalog for the target environment
+  landing_root:
+    description: ADLS URI ending in retail/dev (or qa/prod); contains api,batch,cdc
+      ready paths
+  checkpoint_root:
+    description: Durable UC-accessible ADLS checkpoint root; never reuse between environments
+  reference_root:
+    description: Versioned raw master files in the existing landing container
+  silver_settings:
+    description: JSON quality settings, supplied through BUNDLE_VAR_silver_settings
+  kafka_bootstrap:
+    description: Event Hubs namespace Kafka endpoint, namespace.servicebus.windows.net:9093
+  secret_scope:
+    description: Databricks secret scope holding Event Hubs connection string
+    default: unused-managed-identity
+  service_credential:
+    description: Unity Catalog managed-identity service credential for Event Hubs
+    default: retail_eventhubs_dev
+  source_epoch:
+    default: retail-simple-v1
+  kafka_topic:
+    default: pos-dev
+artifacts:
+  retail:
+    type: whl
+    path: .
+    build: python -m retail.release bundle-build
+targets:
+  dev:
+    mode: development
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: retail_dev
+      kafka_topic: pos-dev
+    default: true
+  qa:
+    mode: production
+    variables:
+      catalog: retail_qa
+      kafka_topic: pos-qa
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+  prod:
+    mode: production
+    variables:
+      catalog: retail_prod
+      kafka_topic: pos-prod
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}

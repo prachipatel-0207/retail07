@@ -1,0 +1,45 @@
+# Implementation update - 2 December 2026
+
+Four independent Bronze jobs are deployed (API, batch, CDC, stream); their previous checkpoint paths are preserved. The guarded local coordinator in `databricks.ps1 watch` enforces input eligibility, source intervals, session limits and trial protection. No unattended Azure schedules or continuous jobs are enabled. One serialized Silver job is retained.
+
+Native Silver now reuses unchanged physical table partitions through `silver_control.publication_tables`, writes changed outputs only, and prunes obsolete live rows after promotion. The migration removed 176,291 redundant live rows and preserved all 18 business outputs. Normal Delta recovery retention still applies to removed files. There are four Silver control tables, including the new publication-to-storage mapping.
+
+The test suite has 123 passing tests. Current guide: [independent_jobs.md](independent_jobs.md). The active SQL database still has 28 required operational/support tables; no unused extra source tables were found, and no source table was dropped.
+
+The earlier 30 November status below describes the previous full-copy publication checkpoint.
+
+# Implementation status - 30 November 2026
+
+## Active flow
+
+The active project is `C:\Projects\retail-platform`, SQL database `RetailPS07Simple`, source epoch `retail-simple-v1`. Historical `RetailPS07` and old exports remain separate. Source generators and application SQL run locally; native Bronze and Silver run in the existing Azure Databricks `ps07retail` workspace. No project notebooks are required.
+
+API captures, daily offline exports, online Event Hubs messages and native SQL inventory CDC feed ten transactional Bronze tables. Versioned master files remain in ADLS and feed Silver directly. Eight redundant master/seed Bronze tables were retired after source-file verification; raw files were retained.
+
+## Implemented
+
+- Source simulation: transactional sales, stock, movement, promotions, loyalty, returns, replenishment/receipts, independent physical-count state and a durable online outbox.
+- Local automatic runner: random online/offline purchases, daily closed-day export, API capture, native CDC extraction and local raw Delta ingestion.
+- Azure storage and Event Hubs publication with managed identity/Entra authentication and dataset isolation.
+- Native Databricks Bronze: API/batch/CDC file ingestion and live Kafka ingestion, finite jobs, metadata and replay evidence.
+- Silver: conformed dimensions, SCD2 history/Type1 descriptions, sale/return/daily inventory facts, current/historical CDC stock and movements, policies/counts/membership/catalog outputs.
+- Shared quality gate: contracts, money/baskets/controls, effective references, promotions/loyalty, CDC images/order/movement reconciliation, return constraints and PK/FK checks.
+- Persistent Delta quarantine, status/attempt history, explicit expiry/reopen rules and append-only audited corrections.
+- Native Silver publication: 21 typed managed Delta tables, 21 current-publication views and three publication/correction control tables. Job timeout 1,800 seconds, Standard performance, serial, no schedule or automatic retries.
+- Read-only table dictionaries, SQL dependency review, native acceptance tooling, 113 passing local tests and lint/format checks.
+
+## What the Azure result means
+
+Cloud Bronze currently contains a bounded slice of the operational source. Do not compare its sales or loyalty counts directly to all SQL rows and claim full reconciliation. Missing basket lines, late sales parents or incomplete movement prefixes are dependency failures for quarantine/reprocessing, not permission to invent data or reset source offsets. Empty return/count/ledger source deliveries correctly produce typed empty Silver outputs.
+
+Current DEV native results and replay evidence are in `data/state/databricks/report-silver.json` and `silver-verification.json` when the acceptance command finishes. See [databricks_silver.md](databricks_silver.md), [silver_table_dictionary.md](silver_table_dictionary.md) and [sql_server_roles.md](sql_server_roles.md). Earlier local acceptance counts in `local_silver.md` describe the fuller local dataset, not the bounded cloud slice.
+
+## Boundaries and next work
+
+Silver uses bounded full rebuilds with pinned Delta versions and verified reference manifests; transformation rules run in Python in Databricks and Spark writes typed native Delta. Distributed million-row/incremental performance and production SLAs are unmeasured. Gold KPI views/reporting are a later stage; physical Gold marts are excluded. CI definitions exist locally; no remote repository publishing or automated Azure CD claim is made. Only DEV resources are deployed, while logical UAT/PROD bundle targets remain configuration.
+
+The exact existing subscription must remain Enabled Free Trial with spending limit On. No billing, offer, payment, spending-limit or paid-upgrade change is authorized or performed. Running serverless jobs, storage and existing idle Event Hubs capacity consume trial credits. Do not imply these services are always free or that the original $200 balance is still intact.
+
+## Historical native Silver verification checkpoint
+
+Final run `237228954250751` succeeded on 30 November 2026. Replay preserved all 18 business outputs and quarantine audit timestamps, and all 28 source SQL table content hashes stayed unchanged. Current accepted sales: 12 lines; current inventory: 8,004 stock keys; quarantine: 15 recovered and 340 pending with explicit reasons. `data/state/databricks/silver-verification.json` contains the saved evidence.
