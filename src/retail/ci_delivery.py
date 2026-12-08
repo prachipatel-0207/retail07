@@ -95,6 +95,7 @@ def accept_qa(release):
             gold["publication_id"] = checks["publication_id"]
             save_state(workspace.state / "last-gold-run.json", gold)
         wait_success(workspace, gold["run_id"])
+    Coordinator(workspace, 1).poll(retry_submissions=False)
     report = workspace.reports()["gold"]
     if (
         report.get("status") != "PASS"
