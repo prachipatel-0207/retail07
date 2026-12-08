@@ -90,3 +90,15 @@ GitHub documents [free standard hosted compute for public repositories](https://
 If the PC sleeps or loses networking after cloud jobs were submitted, inspect the existing runs first. Read-only Databricks requests now retry transient DNS/connectivity failures. Source submissions retain idempotency tokens and their reserved start slots.
 
 For a fully generated and uploaded QA test, run the manual promotion workflow with `existing_release` set to the original folder name from `data/ci/releases`. The workflow verifies the same wheel, reuses its DEV deployment and waits for QA approval. QA then acknowledges the already-submitted Silver cohort and finishes Gold. It does not regenerate purchases or rerun Bronze. A failed data run or incomplete upload requires explicit investigation; recovery does not conceal it. The release receipt records the original artifact commit, even when a newer controller performs recovery.
+
+## Verified QA data checkpoint — 8 December 2026
+
+All four Bronze jobs and Silver succeeded. Ten source-verification checks passed, including inventory matching SQL and both purchases matching across Bronze, Silver and native CDC. QA has ten distinct sales lines (six offline and four online), twenty-four current inventory balances and zero quarantined records in this valid-data test. The inventory CDC capture includes insert and update before/after operation codes 2, 3 and 4.
+
+Bronze retains nine offline raw rows from two overlapping test snapshots. Silver has six distinct offline sale lines after business-key deduplication; adding four online lines gives ten accepted lines. The retained raw snapshots are expected. Recovery of the interrupted coordinator reused the same Silver publication and did not generate another purchase or repeat its Bronze/Silver jobs.
+
+DEV inventory and publication stayed unchanged, and all 370 DEV ADLS raw-file fingerprints matched the baseline. The local proof is `data/state/environment-isolation-verification.json`. Current QA sale IDs and ready-to-run native comparison queries are in `data/environments/qa/preview/cloud-test.sql`. The release receipt is `data/environments/qa/state/databricks/release-validation.json` after Gold validation succeeds.
+
+Gold installed fourteen logical views and all twelve checks passed. The completed acceptance used six cloud starts (four Bronze, one Silver and one Gold); recovery added no duplicate Bronze/Silver starts. The subscription was rechecked as Enabled / FreeTrial / spending limit On. The original credit balance was not assumed to remain $200.
+
+Successful [GitHub delivery/recovery run](https://github.com/prachipatel-0207/retail07/actions/runs/48083598683). The original interrupted run remains visible as failed; it is retained as evidence of the local network interruption. The accepted native artifact is commit `f168eb0c66e7ede625ccf975a022a4d6fb26769e`, SHA-256 `54da6097bb36cf967f8bf696332063a5265ef3a9daf0e5cc3c8ccf576fbe802d`. The newer recovery controller reused that verified wheel.

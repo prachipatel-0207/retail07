@@ -40,7 +40,17 @@ def resume_test(workspace, flow, timeout=2400):
     while time.monotonic() < deadline:
         coordinator.tick(cohort["required"], cohort["reference"], time.time(), allow_bronze=False)
         if coordinator.state["silver"].get("committed_fingerprint") == cohort["token"]:
-            flow.update(status="COMPLETE", jobs=coordinator.records(), generation_running=False)
+            if flow.get("error"):
+                flow["recovery"] = {
+                    "previous_error": flow.pop("error"),
+                    "reused_test_id": flow["test_id"],
+                }
+            flow.update(
+                status="COMPLETE",
+                jobs=coordinator.records(),
+                generation_running=False,
+                finished_at=time.time(),
+            )
             save_state(data_root(PROJECT, workspace.account) / "state/full-flow.json", flow)
             return flow
         if not coordinator.active():

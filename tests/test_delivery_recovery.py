@@ -52,6 +52,7 @@ class DeliveryRecoveryTests(unittest.TestCase):
                 "transport_pending": {"events": 0, "files": 0},
                 "cloud_starts": 5,
                 "test_id": "same-test",
+                "error": "temporary DNS failure",
             }
             with (
                 patch("retail.ci_delivery.Coordinator", return_value=coordinator),
@@ -61,4 +62,6 @@ class DeliveryRecoveryTests(unittest.TestCase):
             self.assertEqual(result["status"], "COMPLETE")
             self.assertEqual(result["cloud_starts"], 5)
             self.assertEqual(result["test_id"], "same-test")
+            self.assertNotIn("error", result)
+            self.assertEqual(result["recovery"]["previous_error"], "temporary DNS failure")
             self.assertFalse(coordinator.tick.call_args.kwargs["allow_bronze"])

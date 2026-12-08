@@ -1,3 +1,19 @@
+# Current environment delivery — 8 December 2026
+
+DEV and QA now use separate local SQL databases, source epochs, catalogs, ADLS prefixes, stream topics and all source/ingestion/publication checkpoints. PROD has isolated configuration and a GitHub approval environment; provisioning and execution remain blocked pending a separately approved rollout.
+
+The repository is published at https://github.com/prachipatel-0207/retail07. Hosted CI runs 167 offline tests, lint, formatting, package and reference checks. Manual CD uses a registered local Windows runner, an immutable SHA-256-verified wheel and the owner's QA approval gate. It starts no Azure resources on a code push. No payment, subscription offer, spending-limit or SKU/capacity settings were changed.
+
+QA's four native Bronze jobs and Silver succeeded. Ten source checks passed, including both purchases across Bronze/Silver/CDC and SQL-to-Silver inventory reconciliation. QA contains ten accepted sale lines, twenty-four current stock balances, forty-four inventory history rows and no quarantined records in this valid-data test. Native CDC includes operations 2, 3 and 4. The first local test generated data before a bootstrap-folder issue was corrected; its valid transactions were retained and ingested, not discarded.
+
+A later network interruption abandoned the original local deployment job after native Silver had completed. Recovery reuses the exact original release and sealed test cohort; it does not regenerate purchases or repeat successful Bronze/Silver jobs. The source also retries read-only transient DNS failures. Gold validation succeeded with fourteen logical views and all twelve checks passing. The complete acceptance used six cloud starts. Its report and release receipt are under the QA state directory.
+
+DEV's inventory checksum, Silver publication and all 370 original ADLS raw-file metadata fingerprints remained unchanged. Evidence: `data/state/environment-isolation-verification.json`. QA source verification and query examples: `data/environments/qa/state/all-sources-test-verification.json` and `data/environments/qa/preview/cloud-test.sql`.
+
+Current guide: [ENVIRONMENTS_AND_CICD.md](ENVIRONMENTS_AND_CICD.md). The dated sections below are historical checkpoints and do not describe the current rollout.
+
+---
+
 # Implementation update - 2 December 2026
 
 Four independent Bronze jobs are deployed (API, batch, CDC, stream); their previous checkpoint paths are preserved. The guarded local coordinator in `databricks.ps1 watch` enforces input eligibility, source intervals, session limits and trial protection. No unattended Azure schedules or continuous jobs are enabled. One serialized Silver job is retained.
