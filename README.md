@@ -1,3 +1,5 @@
+**Current environments and CI/CD:** [DEV/QA/PROD configuration, QA acceptance and guarded GitHub delivery](docs/ENVIRONMENTS_AND_CICD.md).
+
 **Full automation:** [generation, upload, Bronze and automatic Silver](docs/full_automation.md), started with `flow.ps1 start`.
 
 **Update, 2 December 2026:** [Independent Bronze jobs, guarded frequency execution and Silver storage reuse](docs/independent_jobs.md).
@@ -48,10 +50,11 @@ local verification path. All native jobs are finite and unscheduled.
     scripts/checks/             Acceptance and recovery checks
     docs/                       Detailed design documentation
 
-The operational source is localhost / RetailPS07Simple, using Windows authentication.
+The default DEV operational source is localhost / RetailPS07Simple, using Windows authentication.
+QA uses RetailPS07QA and explicit -Environment qa commands.
 New sales lines carry frozen, denormalized source context. Bronze preserves raw
 payloads. Silver dimensions/facts, CDC state/history and audited quarantine are now
-implemented locally and in Databricks; Gold KPI views remain future work. See docs/local_silver.md.
+implemented locally and in Databricks. Gold KPI views are implemented in Databricks; see docs/gold.md and docs/local_silver.md.
 
 Default API mode replays saved Open Food Facts responses and calls the local loyalty
 HTTP API. Generate with -LiveApi for a new public product response. Inventory CDC is
@@ -65,12 +68,13 @@ The prior shared-source data tree is archived separately; its cursor is retained
 historical evidence. The active workflow uses a fresh CDC cursor.
 
 Azure artifacts remain in databricks.yml and resources/. Four ingestion tasks and
-DEV/UAT/PROD targets are defined. DEV is now deployed to the existing ps07retail
-serverless workspace with the protected-trial guard. See docs/databricks_bronze.md
-and databricks.ps1 for native ingestion; UAT/PROD are not deployed. The earlier
-local cloud bridge remains available for separate verification.
+DEV/QA/PROD targets are defined. DEV and QA use the existing ps07retail workspace
+with separate catalogs, ADLS prefixes, SQL source databases, stream topics and
+checkpoints. PROD remains configuration only and is blocked pending a separately
+approved rollout. See docs/ENVIRONMENTS_AND_CICD.md for native ingestion and delivery.
+The earlier local cloud bridge remains available for separate verification.
 
-The active source identity is retail-simple-v1. The previous shared-source data tree
+The default DEV source identity is retail-simple-v1; QA uses retail-qa-v1. The previous shared-source data tree
 is preserved under archive/pre-isolation-20261123-v1/data/. Its database, RetailPS07,
 is retained unchanged. Data-folder identity and delivery-epoch checks reject accidental
 mixing with this clean workflow. Only opening reference data and cached product

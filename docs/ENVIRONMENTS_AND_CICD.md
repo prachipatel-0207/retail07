@@ -35,11 +35,12 @@ Open the `retail_qa` catalog in Databricks to query QA. Use `retail_dev` for DEV
 
 Continuous generation runs only while the local flow process is running. Source cadences and Bronze minimum cadences are unchanged: random online 5–20 seconds, offline 30–90 seconds, daily closed-day batch export at 00:05 India time, CDC polling every 5 seconds, loyalty API every 300 seconds and cached public product replay daily. Cloud jobs are finite and coalesced to conserve credits. Silver runs after required Bronze inputs succeed, rather than on its own independent timer. Gold views use the current Silver publication after their one-time installation.
 
-## Local QA bootstrap
+## QA bootstrap
 
 Run once from the project, after installing the requirements. SQL Server Agent must be running; start it from Administrator PowerShell if Windows requires elevation.
 
 ```powershell
+.\.venv\Scripts\python.exe scripts/setup_qa_cloud.py
 .\source_sql\apply.ps1 -Database RetailPS07QA -EnableCdc
 .\.venv\Scripts\python.exe scripts/prepare_qa.py
 ```
@@ -83,3 +84,9 @@ Every cloud command checks that the existing subscription is Enabled, its offer 
 All environments share one conservative **12 job-start limit per India calendar day**, stored in `data/state/trial-start-budget.json`. It includes coordinator, direct source/Silver/Gold and maintenance starts made by these scripts. A lost submission response retains its reserved slot. The cap limits starts, not dollars; Azure service use still consumes the remaining trial credit. Manual portal/API runs outside these scripts cannot be counted by the local guard. No cloud schedule, continuous cloud cluster or new billing method is enabled.
 
 GitHub documents [free standard hosted compute for public repositories](https://docs.github.com/en/actions/concepts/billing-and-usage) and [environment approval gates](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). This setup uses no larger runners, paid plan changes or persistent Actions artifact/cache storage.
+
+## Recover an interrupted local deployment
+
+If the PC sleeps or loses networking after cloud jobs were submitted, inspect the existing runs first. Read-only Databricks requests now retry transient DNS/connectivity failures. Source submissions retain idempotency tokens and their reserved start slots.
+
+For a fully generated and uploaded QA test, run the manual promotion workflow with `existing_release` set to the original folder name from `data/ci/releases`. The workflow verifies the same wheel, reuses its DEV deployment and waits for QA approval. QA then acknowledges the already-submitted Silver cohort and finishes Gold. It does not regenerate purchases or rerun Bronze. A failed data run or incomplete upload requires explicit investigation; recovery does not conceal it. The release receipt records the original artifact commit, even when a newer controller performs recovery.

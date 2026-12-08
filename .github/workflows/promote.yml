@@ -1,6 +1,11 @@
 name: promote-dev-to-qa
 on:
   workflow_dispatch:
+    inputs:
+      existing_release:
+        description: 'Optional existing local release folder name to recover an interrupted QA test'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -27,6 +32,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
       - name: Validate and build the immutable release
         id: build
+        env:
+          EXISTING_RELEASE: ${{ inputs.existing_release }}
         shell: pwsh
         run: |
           .\.venv\Scripts\python.exe -m ruff check .
@@ -35,9 +42,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Format failed' }
           .\.venv\Scripts\python.exe -m unittest discover -s tests -q
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
-          $release = "C:\Projects\retail-platform\data\ci\releases\${{ github.sha }}-${{ github.run_id }}"
-          .\.venv\Scripts\python.exe -m retail.release build --path $release
-          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          if ($env:EXISTING_RELEASE) {
+            if ($env:EXISTING_RELEASE -notmatch '^[a-f0-9]{40}-[0-9]+$') { throw 'Invalid existing release folder name' }
+            $release = Join-Path 'C:\Projects\retail-platform\data\ci\releases' $env:EXISTING_RELEASE
+            .\.venv\Scripts\python.exe -m retail.release verify --path $release
+          } else {
+            $release = "C:\Projects\retail-platform\data\ci\releases\${{ github.sha }}-${{ github.run_id }}"
+            .\.venv\Scripts\python.exe -m retail.release build --path $release
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Build or release verification failed' }
           "release=$release" >> $env:GITHUB_OUTPUT
       - name: Deploy DEV definitions without generating DEV transactions
         shell: pwsh

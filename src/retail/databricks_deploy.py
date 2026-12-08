@@ -43,11 +43,28 @@ class Workspace:
         command = [self.executable, *arguments]
         if json_output:
             command += ["--output", "json"]
-        result = subprocess.run(
-            command, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=600
-        )
-        if result.returncode:
-            raise ContractError(result.stderr[-6000:] + "\n" + result.stdout[:1000])
+        import time
+
+        readonly = arguments[:2] == ("api", "get")
+        for attempt in range(6):
+            result = subprocess.run(
+                command, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=600
+            )
+            if not result.returncode:
+                break
+            transient = any(
+                token in result.stderr.lower()
+                for token in (
+                    "no such host",
+                    "dial tcp",
+                    "connection reset",
+                    "i/o timeout",
+                    "temporary failure",
+                )
+            )
+            if not readonly or not transient or attempt == 5:
+                raise ContractError(result.stderr[-6000:] + "\n" + result.stdout[:1000])
+            time.sleep(min(60, 5 * 2**attempt))
         if not json_output:
             return result.stdout[-3000:]
         return json.loads(result.stdout) if result.stdout.strip() else {}

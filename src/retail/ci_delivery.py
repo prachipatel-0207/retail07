@@ -8,8 +8,8 @@ from pathlib import Path
 from retail.cdc_pipeline import save_state
 from retail.cloud_test import verify_test
 from retail.databricks_deploy import Workspace
-from retail.environments import PROJECT, load_account, remaining
-from retail.full_flow import india_day, run
+from retail.environments import PROJECT, data_root, load_account, remaining
+from retail.full_flow import Coordinator, india_day, run
 from retail.release import verify
 from retail.trial_cloud import protected_trial, read_json
 from retail.validation import ContractError
@@ -30,6 +30,25 @@ def wait_success(workspace, run_id, timeout=2100):
     raise ContractError("Acceptance timed out. Inspect the existing run before submitting another.")
 
 
+def resume_test(workspace, flow, timeout=2400):
+    """Finish the same sealed cohort after a local interruption; never regenerate."""
+    coordinator = Coordinator(workspace, 1)
+    cohort = coordinator.state.get("cohort") or coordinator.state.get("last_completed_cohort")
+    if not cohort or flow.get("transport_pending") != {"events": 0, "files": 0}:
+        raise ContractError("Only a sealed, fully uploaded test can be resumed")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        coordinator.tick(cohort["required"], cohort["reference"], time.time(), allow_bronze=False)
+        if coordinator.state["silver"].get("committed_fingerprint") == cohort["token"]:
+            flow.update(status="COMPLETE", jobs=coordinator.records(), generation_running=False)
+            save_state(data_root(PROJECT, workspace.account) / "state/full-flow.json", flow)
+            return flow
+        if not coordinator.active():
+            raise ContractError("Existing acceptance failed; inspect its runs before a new test")
+        time.sleep(15)
+    raise ContractError("Resume timed out; existing cloud run was not resubmitted")
+
+
 def accept_qa(release):
     manifest, _ = verify(release)
     workspace = Workspace(load_account("qa"))
@@ -38,17 +57,34 @@ def accept_qa(release):
     if prior.get("sha256") != manifest["sha256"]:
         raise ContractError("Deploy this exact release to DEV before promoting to QA")
     protected_trial(workspace.account)
-    if remaining(PROJECT, india_day()) < 6:
+    current = read_json(workspace.state / "release.json", {})
+    previous_flow = read_json(data_root(PROJECT, workspace.account) / "state/full-flow.json", {})
+    resumable = (
+        current.get("sha256") == manifest["sha256"]
+        and previous_flow.get("test_id")
+        and previous_flow.get("generation", {}).get("result", {}).get("status") == "COMPLETE"
+        and previous_flow.get("transport_pending") == {"events": 0, "files": 0}
+    )
+    if remaining(PROJECT, india_day()) < (1 if resumable else 6):
         raise ContractError(
             "QA acceptance requires six remaining shared trial starts before generation"
         )
-    workspace.deploy(release)
-    flow = run(workspace, duration=30, max_starts=5, drain_seconds=3600, test_sources=True)
+    if resumable:
+        flow = resume_test(workspace, previous_flow)
+    else:
+        workspace.deploy(release)
+        flow = run(workspace, duration=30, max_starts=5, drain_seconds=3600, test_sources=True)
     if flow.get("status") != "COMPLETE":
         raise ContractError("QA four-source flow did not complete: " + str(flow.get("status")))
     checks = verify_test(workspace)
-    gold = workspace.run_gold()
-    wait_success(workspace, gold["run_id"])
+    gold = read_json(workspace.state / "last-gold-run.json", {})
+    prior_gold = workspace.reports().get("gold", {})
+    if prior_gold.get("silver_publication_id") != checks["publication_id"]:
+        if gold.get("publication_id") != checks["publication_id"]:
+            gold = workspace.run_gold()
+            gold["publication_id"] = checks["publication_id"]
+            save_state(workspace.state / "last-gold-run.json", gold)
+        wait_success(workspace, gold["run_id"])
     report = workspace.reports()["gold"]
     if (
         report.get("status") != "PASS"

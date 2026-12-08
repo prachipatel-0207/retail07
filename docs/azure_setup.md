@@ -79,6 +79,6 @@ After eligibility is resolved:
    ingestion/checkpoint recovery. Do not upload the local SQLite broker as a cloud stream.
 7. Port and verify Silver processing on Databricks, then implement Gold KPI views and CI/CD.
 
-Use separate dev/uat/prod paths, catalogs and checkpoints; deploy dev first. The local
+Use separate dev/qa/prod paths, catalogs and checkpoints; deploy dev first. The local
 source runner does not yet upload continuously to ADLS or publish automatically to Event Hubs.
 No ADF linked services are needed.
