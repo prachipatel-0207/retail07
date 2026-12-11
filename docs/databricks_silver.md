@@ -38,7 +38,7 @@ Master NDJSON files stay under `landing/retail/dev/reference/ready/<manifest SHA
 
 There are four source mechanisms: API, batch, stream and CDC. ADLS reference files are supporting batch snapshots, not a fifth source. API observations remain in Bronze; redundant master copies do not.
 
-SQL Server processes a validated purchase and stock movement atomically. Deliberately bad test payloads in transport files do not create a new operational purchase; source business validation protects SQL before commit. Silver checks are an additional analytical gate and do not retroactively undo a committed SQL transaction. Offline STORE stock and online WAREHOUSE stock use separate location/product keys. Daily export only delivers offline sales; stock already changed when the purchase occurred. SQL native CDC captures those changes. Silver reconstructs stock from CDC and movements; accepting a sales fact never subtracts stock a second time.
+Python validates the full purchase and persists a recoverable file request. SQL atomically applies its inventory movements and idempotency receipt; file recovery then publishes the frozen purchase/outbox/loyalty state. Deliberately bad test payloads do not create a second operational purchase. Source ownership and interrupted-commit recovery are described in [INVENTORY_ONLY_SOURCE.md](INVENTORY_ONLY_SOURCE.md). Silver checks are an additional analytical gate and do not retroactively undo a committed SQL transaction. Offline STORE stock and online WAREHOUSE stock use separate location/product keys. Daily export only delivers offline sales; stock already changed when the purchase occurred. SQL native CDC captures those changes. Silver reconstructs stock from CDC and movements; accepting a sales fact never subtracts stock a second time.
 
 ## What appears in Unity Catalog
 
@@ -86,11 +86,11 @@ This uploads an immutable request to the existing checkpoints container. The job
 
 [queries/10_databricks_silver.sql](../queries/10_databricks_silver.sql) contains cloud queries. These are for an already available query surface; do not create or start additional compute just to inspect them. Catalog Explorer previews and completed job reports are sufficient for initial checks.
 
-No physical counts means shrinkage is NULL/unobserved; it is not assumed zero. Empty source returns/count/loyalty deliveries produce typed empty outputs. API points are last-known observations, distinct from the source posting ledger. Gold KPI views are a later stage; this job implements Silver only.
+No physical counts means shrinkage is NULL/unobserved; it is not assumed zero. Empty source returns/count/loyalty deliveries produce typed empty outputs. API points are last-known observations, distinct from the source posting ledger. Gold views are implemented separately; this operation builds Silver.
 
 ## Trial and execution limits
 
-The controller verifies the exact configured subscription is Enabled, `FreeTrial_2014-09-01`, with spending limit On before cloud commands. Only DEV is deployed. This adds a finite Standard serverless job to the existing workspace: 1,800-second timeout, no retries and no schedule. It uses existing ADLS containers and managed-identity permissions. No payment method, offer, spending-limit, billing or paid-upgrade change is performed.
+The controller verifies the exact configured subscription is Enabled, `FreeTrial_2014-09-01`, with spending limit On before cloud commands. DEV and QA are deployed with isolated catalogs and source/checkpoint paths. This adds a finite Standard serverless job to the existing workspace: 1,800-second timeout, no retries and no schedule. It uses existing ADLS containers and managed-identity permissions. No payment method, offer, spending-limit, billing or paid-upgrade change is performed.
 
 Running jobs and storage consume trial credits; these services are not intrinsically free. Actual remaining credits are not inferred from the original $200 allowance. Leave the Azure spending limit enabled. The job stops on failure/timeout; it does not authorize an upgrade. Existing Event Hubs capacity can consume credits while idle.
 

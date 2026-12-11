@@ -1,62 +1,47 @@
-# Current isolated source
+# Inventory-only SQL Server source
 
-The simplified workflow uses RetailPS07Simple / retail-simple-v1. Initialize it with:
+The active databases are `RetailPS07Simple` (DEV) and `RetailPS07QA` (QA). Python/file stores own sales, customers, products, promotions, loyalty, returns, orders, counts and the online outbox. SQL owns current stock, immutable movements and genuine CDC.
 
-    .\source_sql\apply.ps1 -Database RetailPS07Simple -EnableCdc
-
-The script renders the original migrations for one of the two explicitly allowed project
-databases. It preserves the original SQL files and never drops an existing database.
-The older RetailPS07 source is retained separately. The notes below describe its original
-setup and shared instance prerequisites; use the explicit Database parameter for the new source.
-
-# Operational SQL Server source schema
-
-Target: local default SQL Server instance (`localhost`), dedicated `RetailPS07` database.
-Authentication: current Windows identity. The scripts contain no passwords. `-C` trusts
-the local server certificate for this development connection; do not copy that policy to Azure.
-
-## Apply from PowerShell at the repository root
+Run from the project with an explicit database:
 
 ```powershell
-.\source_sql\apply.ps1 -Server localhost
+.\source_sql\apply.ps1 -Database RetailPS07Simple -EnableCdc
+.\source_sql\apply.ps1 -Database RetailPS07QA -EnableCdc
 ```
 
-The default command applies/verifies tables only. Add `-EnableCdc` only after resolving
-the instance-name issue documented in `docs/sql_server_status.md`.
+The default is DEV. PROD setup is blocked. The historical `RetailPS07` database is retained separately and was not migrated.
 
-The scripts create 21 source `dbo` tables and one `deployment.schema_migrations` control
-table, with enforced PK/FK/unique/check constraints. No user database is dropped, and no
-business data is loaded. The initial migration refuses to apply over pre-existing dbo
-tables without this project's migration record. Re-running migration 001 is a no-op;
-the separate verification still checks types, lengths, nullability and constraint counts.
+Application tables:
 
-## Files
+- `dbo.inventory_balance`
+- `dbo.inventory_movement`
 
-- `00_create_database.sql`: create only the dedicated database if missing.
-- `01_create_source_tables.sql`: transactional v1 operational DDL and indexes.
-- `02_enable_cdc.sql`: enable native SQL CDC for inventory_balance and inventory_movement.
-- `03_verify_schema.sql`: compare the actual database to the expected source columns/keys.
-- `04_test_constraints.sql`: six expected-failure tests; all fixtures roll back.
+Minimal support:
 
-The dedicated RetailPS07 database is owned by the built-in SQL administrator login
-(sid 0x01, normally sa). This avoids an unresolved legacy Windows owner during CDC
-initialization; no login is enabled or password/authentication setting changed.
+- `deployment.source_dataset`: source incarnation and initial seed digest.
+- `deployment.inventory_requests`: idempotent atomic inventory-command receipts.
+- `deployment.cdc_fence`: capture/bootstrap synchronization.
+- `deployment.schema_migrations`: schema/migration audit.
 
-CDC creates its own `cdc` change/metadata tables and Agent capture/cleanup jobs. SQL Server
-Agent must run for asynchronous capture. This deployment does not start a server-wide
-service. Configuration alone is not proof of captured I/U/D; that demonstration follows
-source seeding/transaction implementation. The extractor must respect the actual CDC
-retention window and coordinate its initial snapshot/LSN boundary.
+SQL Server also manages CDC change/metadata tables and capture/cleanup jobs. These are required platform objects, not redundant retail master tables. SQL Server Agent must be running for capture. This setup script does not restart services or modify Azure resources/billing.
 
-## Business rules requiring the next source transaction layer
+To inspect business tables in SSMS:
 
-Cross-row rules cannot be satisfied by a CHECK constraint alone: cumulative return quantity,
-original-price refund allocation, outstanding replenishment orders, stock/points/outbox
-atomicity, completed basket line counts and movement/product/origin consistency. These
-need locked/atomic source procedures and transaction tests before we generate purchases.
-Goods receipt line/header order consistency is already enforced with a composite FK.
-Zero-point earns create no points ledger row; original sale lines may still earn zero.
+```sql
+SELECT SCHEMA_NAME(schema_id) AS schema_name, name
+FROM sys.tables
+WHERE is_ms_shipped = 0 AND schema_id = SCHEMA_ID('dbo')
+ORDER BY name;
+```
 
-Current result: source tables are created, seed is loaded, source transactions tested,
-and native CDC is enabled and captured real I/U/D. The instance-name repair and Agent start
-were approved and completed. See docs/sql_server_status.md and START_HERE.md.
+The result is the two inventory tables. Their captured inserts/updates/deletes land in the two business capture instances; the private fence has its own control capture instance. A sale validates in Python, persists a pending file request, atomically changes SQL stock/movements with a retry receipt, then publishes its file state. No SQL sale table is required.
+
+Files:
+
+- `00_create_database.sql`: create the explicitly selected database if absent.
+- `01_create_source_tables.sql`: minimal schema, inventory constraints and support.
+- `02_enable_cdc.sql`: native capture configuration for the two inventory tables.
+- `03_verify_schema.sql`: reject unexpected non-inventory application tables.
+- `04_test_constraints.sql`: rollback-only negative quantity, reservation and cost tests.
+
+Existing full retail databases require the reviewed file migration; initial schema setup refuses to overwrite them. Migration archives retain original rows, schema scripts and hashes. [Migration, file ownership and recovery guide](../docs/INVENTORY_ONLY_SOURCE.md).

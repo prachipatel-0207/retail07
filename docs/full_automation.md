@@ -1,5 +1,7 @@
 # Full-flow automation - generation through Silver
 
+Current source architecture: [inventory-only SQL and Python file sources](INVENTORY_ONLY_SOURCE.md). SQL Server holds inventory and CDC support; Python files hold sales, master data, loyalty and the event outbox. DEV and QA use separate roots and databases.
+
 From `C:\Projects\retail-platform`, one command starts the complete bounded demo:
 
 ```powershell
@@ -21,7 +23,7 @@ This command owns the local source runner and cloud coordinator. Do not start `r
 1. Check the exact existing subscription is Enabled Free Trial with spending limit On, verify source/cloud epoch and the five deployed jobs, and check the shared automatic-start budget.
 2. Verify local SQL Server Agent is running. If the saved CDC cursor has expired, preserve its old state/files, take a consistent new inventory/movement snapshot, record the retention gap and install the new cursor only after the snapshot succeeds.
 3. Start the existing source simulator: online purchases at random 5-20 second intervals, offline purchases at 30-90 seconds, loyalty API every five minutes, daily cached product captures, closed-day batch export after 00:05 India time, and CDC polling every five seconds.
-4. Automatically upload committed API/batch/CDC/reference deliveries in passes of up to eight. While a full pass leaves backlog, retry after one second; otherwise check every 30 seconds. Stop is checked between deliveries. Automatically publish pending SQL outbox events every five seconds (up to 100 per pass). These are target polling intervals; network and transaction time can delay a pass.
+4. Automatically upload committed API/batch/CDC/reference deliveries in passes of up to eight. While a full pass leaves backlog, retry after one second; otherwise check every 30 seconds. Stop is checked between deliveries. Automatically publish pending file-outbox events every five seconds (up to 100 per pass). These are target polling intervals; network and transaction time can delay a pass.
 5. Monitor committed ADLS manifests and Event Hubs positions and submit each independent Bronze job only when its input fingerprint changes and its cadence allows it. API/CDC minimum spacing is five minutes; batch follows new daily/revision delivery with a one-minute minimum; stream checks use a one-minute minimum.
 6. Persist the exact inputs required by the cohort. Run Silver only after every required source fingerprint has been acknowledged by a successful run of its deployed Bronze job. Failed, missing, canceled or unfinished Bronze runs block Silver. Reserve enough starts for the required Bronze jobs plus Silver before opening a cohort. New ingestion submissions wait during this Silver publication. Source generation and upload can continue; later input becomes the next cohort. Silver has a five-minute minimum spacing, with startup/job duration adding latency.
 7. Stop generators at the requested duration or when the budget reaches its reserved Silver slot. Finish the source runner's normal drain, upload remaining deliveries, and monitor submitted jobs up to the drain deadline.

@@ -1,3 +1,11 @@
+# Current SQL ownership — 11 December 2026
+
+SQL is now inventory/CDC only in DEV and QA: two inventory business tables and four small support tables, plus SQL-managed CDC objects. Nineteen non-inventory business tables and four obsolete support tables were archived and retired after their Python/file replacements passed local source tests. Inventory hashes were unchanged during retirement. Sales, master data, loyalty, returns, replenishment and the online outbox are owned by isolated JSON file stores.
+
+See [INVENTORY_ONLY_SOURCE.md](INVENTORY_ONLY_SOURCE.md) for current ownership, migration evidence, source paths and recovery. The review below is historical: its statement that the full retail SQL tables were required applied before the generator was refactored.
+
+---
+
 # SQL Server table roles and cleanup review
 
 Rechecked 2 December 2026: the active database still contains the same 28 required business/support tables and 38 foreign keys; no unused extra tables were found. No source tables were deleted. ADLS does not replace the source simulator transaction dependencies.

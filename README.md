@@ -32,6 +32,7 @@ local verification path. All native jobs are finite and unscheduled.
     run.ps1                     One command entry point
     cloud.ps1                   Bounded protected-trial upload/stream/ingest commands
     data/
+      source/                   File-owned retail state, request journal and migration archive
       reference/                Seed and saved product API responses
       landing/
         api/                    Product and loyalty responses
@@ -60,7 +61,7 @@ implemented locally and in Databricks. Gold KPI views are implemented in Databri
 
 Default API mode replays saved Open Food Facts responses and calls the local loyalty
 HTTP API. Generate with -LiveApi for a new public product response. Inventory CDC is
-genuine SQL Server native CDC. The continuous stream uses a durable local queue from real SQL outbox messages;
+genuine SQL Server native CDC. The continuous stream uses a durable local queue from the file-backed online outbox;
 the run.ps1 local runner does not send to Event Hubs. Use cloud.ps1 publish/capture
 for the genuine Azure stream. Earlier manual previews remain transport fixtures.
 

@@ -1,4 +1,14 @@
-# Current environment delivery — 8 December 2026
+# Current inventory-only source delivery - 11 December 2026
+
+DEV (`RetailPS07Simple`) and QA (`RetailPS07QA`) now retain only the two inventory business tables plus four inventory/CDC support tables. Nineteen retail tables and four obsolete support tables per database were archived and retired with inventory hashes preserved. Python JSON files own master data, denormalized sales, loyalty and the online outbox. SQL-managed CDC objects and the historical `RetailPS07` database remain.
+
+Both local four-source acceptance suites passed after retirement, including native update-before/update-after CDC, retry safety and concurrent source scheduling. All 176 unit tests and GitHub CI passed. The detailed architecture, retained table list, source paths, recovery protocol and entry points are in [INVENTORY_ONLY_SOURCE.md](INVENTORY_ONLY_SOURCE.md).
+
+Native DEV and QA acceptance passed all ten checks per environment: four Bronze jobs and Silver succeeded, both test baskets reached Bronze/Silver/CDC, and current Silver stock matched SQL. Native CDC included operations 2, 3 and 4. QA accepted sale lines increased from 10 to 66, including retained valid local test history. The tested 0.9.1 release is deployed to both environments. Eleven cloud starts were used in total, including one DEV verification rerun after fixing a sampled-report limitation. Gold logic was unchanged and was not rerun. See the source guide for test IDs and evidence paths. Final archive/table/source/publication isolation checks passed; evidence is `data/state/source-refactor/final-audit.json`. Existing trial protection, shared daily start budget and DEV/QA separation remain in force. Billing and subscription settings were not changed; PROD was not deployed.
+
+---
+
+# Historical environment delivery â€” 8 December 2026
 
 DEV and QA now use separate local SQL databases, source epochs, catalogs, ADLS prefixes, stream topics and all source/ingestion/publication checkpoints. PROD has isolated configuration and a GitHub approval environment; provisioning and execution remain blocked pending a separately approved rollout.
 
