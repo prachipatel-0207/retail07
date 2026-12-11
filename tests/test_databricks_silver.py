@@ -16,6 +16,21 @@ from retail.validation import ContractError
 
 
 class NativeSilverTests(unittest.TestCase):
+    def test_acceptance_counts_include_sales_outside_recent_preview(self):
+        from retail.databricks_silver import sale_evidence
+
+        inputs = {"store_sale_lines": [], "online_sale_events": [], "inventory_movement_cdc": []}
+        for number in range(30):
+            sale_id = str(number)
+            inputs["store_sale_lines"].append({"raw_payload": json.dumps({"sale_id": sale_id})})
+            inputs["inventory_movement_cdc"].append(
+                {"raw_payload": json.dumps({"raw_payload": {"sale_id": sale_id}})}
+            )
+        counts = sale_evidence(inputs, [{"sale_id": "0"}])
+        self.assertEqual(counts["store_sale_lines"]["0"], 1)
+        self.assertEqual(counts["inventory_movement_cdc"]["0"], 1)
+        self.assertEqual(counts["fact_sales"]["0"], 1)
+
     def test_every_column_has_an_explicit_spark_type_including_empty_tables(self):
         for name, fields in SCHEMAS.items():
             schema = spark_schema(name)

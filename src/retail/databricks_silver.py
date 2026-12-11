@@ -94,6 +94,28 @@ def observation_payload(raw):
     return result
 
 
+def sale_evidence(inputs, sales):
+    """Exact cohort counts; recent-row previews are intentionally incomplete."""
+    from collections import Counter
+
+    result = {}
+    for table in ("store_sale_lines", "online_sale_events", "inventory_movement_cdc"):
+        counts = Counter()
+        for row in inputs[table]:
+            try:
+                body = json.loads(row["raw_payload"])
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(body, dict):
+                continue
+            payload = body.get("raw_payload", {}) if table.endswith("_cdc") else body
+            if isinstance(payload, dict) and payload.get("sale_id"):
+                counts[payload["sale_id"]] += 1
+        result[table] = dict(counts)
+    result["fact_sales"] = dict(Counter(row["sale_id"] for row in sales))
+    return result
+
+
 def read_bronze_inputs(spark, catalog):
     from delta.tables import DeltaTable
 
@@ -459,6 +481,7 @@ def publish(spark, args):
                 for table in versions["bronze_versions"]
             },
             "bronze_row_counts": {t: len(inputs[t]) for t in versions["bronze_versions"]},
+            "sale_evidence": sale_evidence(inputs, normalized["fact_sales"]),
             "bronze_recent_records": {
                 t: [
                     {

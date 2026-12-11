@@ -42,15 +42,19 @@ def verify_test(workspace):
             for r in silver["bronze_recent_records"]["inventory_movement_cdc"]
             if r["payload"].get("raw_payload", {}).get("sale_id") == sale_id
         ]
-        checks[channel + "_bronze"] = len(raw) == expected
-        checks[channel + "_silver"] = len(accepted) == expected
-        checks[channel + "_cdc"] = len(cdc) == expected
+        evidence = silver.get("sale_evidence", {})
+        raw_count = evidence.get(table, {}).get(sale_id, len(raw))
+        accepted_count = evidence.get("fact_sales", {}).get(sale_id, len(accepted))
+        cdc_count = evidence.get("inventory_movement_cdc", {}).get(sale_id, len(cdc))
+        checks[channel + "_bronze"] = raw_count == expected
+        checks[channel + "_silver"] = accepted_count == expected
+        checks[channel + "_cdc"] = cdc_count == expected
         sales[channel] = {
             "sale_id": sale_id,
             "expected_lines": expected,
-            "bronze_lines": len(raw),
-            "silver_lines": len(accepted),
-            "cdc_movements": len(cdc),
+            "bronze_lines": raw_count,
+            "silver_lines": accepted_count,
+            "cdc_movements": cdc_count,
             "raw_locations": [{k: r.get(k) for k in ("file_path", "topic", "offset")} for r in raw],
         }
     keys = {
