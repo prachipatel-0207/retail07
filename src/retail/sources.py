@@ -84,7 +84,7 @@ def connect_source(config):
             "SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; "
             "SET NUMERIC_ROUNDABORT OFF; SET XACT_ABORT ON;"
         )
-        source = SqlSource(connection)
+        source = SqlSource(connection, config)
         registered = source._rows("SELECT OBJECT_ID('deployment.source_dataset','U') AS object_id;")
         if registered[0]["object_id"] is not None:
             epochs = source._rows(
@@ -100,8 +100,15 @@ def connect_source(config):
 
 
 class SqlSource:
-    def __init__(self, connection):
+    def __init__(self, connection, config=None):
         self.connection = connection
+        self.config = config
+
+    @property
+    def files(self):
+        from retail.file_source import FileStore
+
+        return FileStore(self.config)
 
     def _rows(self, statement, *parameters):
         cursor = self.connection.cursor()
@@ -113,101 +120,177 @@ class SqlSource:
             cursor.close()
 
     def store_sale_lines(self, business_date):
-        # A serializable read keeps header/line consistency while this bounded export runs.
-        self.connection.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;")
-        try:
-            incomplete = self._rows(
-                """SELECT TOP (1) h.sale_id FROM dbo.sale_header h
-                LEFT JOIN dbo.sale_line l ON l.sale_id=h.sale_id
-                WHERE h.channel='STORE' AND h.status='COMPLETED' AND h.business_date=?
-                GROUP BY h.sale_id,h.line_count HAVING COUNT(l.line_no)<>h.line_count;""",
-                business_date,
-            )
-            if incomplete:
-                raise ContractError("Source contains an incomplete completed store basket")
-            rows = self._rows(
-                """SELECT h.sale_id,l.line_no,h.line_count AS sale_line_count,h.channel,
-                h.selling_location_id,l.fulfillment_location_id,h.customer_id,
-                l.product_id,p.sku,l.quantity,l.unit_price,l.promotion_id,
-                l.promotion_rule_version,l.gross_amount,l.discount_amount,l.net_amount_ex_tax,
-                l.tax_amount,l.total_amount,l.points_earned,h.currency,h.sale_ts,
-                h.business_date,h.status,l.revision
-                FROM dbo.sale_header h JOIN dbo.sale_line l ON l.sale_id=h.sale_id
-                JOIN dbo.product p ON p.product_id=l.product_id
-                WHERE h.channel='STORE' AND h.status='COMPLETED' AND h.business_date=?
-                ORDER BY h.sale_id,l.line_no;""",
-                business_date,
-            )
-            # New purchases freeze descriptive source attributes in the same SQL
-            # transaction as stock and sales. Legacy sales remain explicit v1.
-            if (
-                self._rows("SELECT OBJECT_ID('deployment.sale_line_snapshot','U') AS object_id;")[
-                    0
-                ]["object_id"]
-                is not None
-            ):
-                snapshots = self._rows(
-                    """SELECT s.sale_id,s.line_no,s.payload_json
-                    FROM deployment.sale_line_snapshot s
-                    JOIN dbo.sale_header h ON h.sale_id=s.sale_id
-                    WHERE h.channel='STORE' AND h.business_date=?;""",
-                    business_date,
-                )
-                frozen = {
-                    (s["sale_id"], s["line_no"]): json.loads(s["payload_json"]) for s in snapshots
-                }
-                for index, row in enumerate(rows):
-                    body = frozen.get((row["sale_id"], row["line_no"]))
-                    if body is not None:
-                        # SKU is also frozen: a master edit must not rewrite history.
-                        if any(
-                            body[key] != wire_value(value)
-                            for key, value in row.items()
-                            if key != "sku"
-                        ):
-                            raise ContractError("Sale differs from its immutable source snapshot")
-                        rows[index] = body
-            self.connection.commit()
-            return rows
-        finally:
-            self.connection.rollback()
-            self.connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED;")
-            self.connection.commit()
+        return self.files.store_sale_lines(business_date)
 
     def pending_online_events(self, limit):
-        rows = self._rows(
-            """SELECT TOP (?) o.event_id,o.sale_id,o.sale_line_no,o.payload_json,o.schema_version,h.channel
-            FROM dbo.event_outbox o
-            JOIN dbo.sale_header h ON h.sale_id=o.sale_id
-            WHERE o.published_at IS NULL AND o.event_type='ONLINE_SALE_LINE'
-            ORDER BY o.occurred_at,o.event_id;""",
-            limit,
-        )
-        self.connection.commit()  # Release read locks before any network send.
-        return rows
+        return self.files.pending_online_events(limit)
 
     def record_online_attempt(self, event_id):
-        try:
-            self.connection.execute(
-                "UPDATE dbo.event_outbox SET publish_attempts=publish_attempts+1 "
-                "WHERE event_id=? AND published_at IS NULL;",
-                event_id,
-            )
-            self.connection.commit()
-        except Exception:
-            self.connection.rollback()
-            raise
+        self.files.record_online_attempt(event_id)
 
     def mark_online_published(self, event_id):
+        self.files.mark_online_published(event_id)
+
+    def inventory_rows(self):
+        rows = self._rows("SELECT * FROM dbo.inventory_balance ORDER BY location_id,product_id")
+        self.connection.commit()
+        return rows
+
+    def inventory_balance(self, location, product):
+        rows = self._rows(
+            "SELECT * FROM dbo.inventory_balance WHERE location_id=? AND product_id=?",
+            location,
+            product,
+        )
+        self.connection.commit()
+        return rows[0] if rows else None
+
+    def setup_inventory_requests(self):
+        self.connection.execute("""IF OBJECT_ID('deployment.inventory_requests','U') IS NULL
+          CREATE TABLE deployment.inventory_requests(request_id varchar(80) PRIMARY KEY,
+            request_hash char(64) NOT NULL, command_count int NOT NULL,
+            committed_at datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME());""")
+        self.connection.commit()
+
+    def apply_inventory(self, request_id, request_hash, commands):
+        if not commands:
+            return
+        if len(request_id) > 80 or len(request_hash) != 64:
+            raise ContractError("Invalid inventory request identity")
+        db = self.connection
         try:
-            self.connection.execute(
-                "UPDATE dbo.event_outbox SET published_at=SYSUTCDATETIME() "
-                "WHERE event_id=? AND published_at IS NULL;",
-                event_id,
+            db.execute("IF @@TRANCOUNT=0 BEGIN TRANSACTION;")
+            db.execute("""DECLARE @r int; EXEC @r=sys.sp_getapplock
+              @Resource='RetailPS07-source-writer',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
+              IF @r<0 THROW 51000,'Inventory writer is busy.',1;""")
+            registered = self._rows(
+                "SELECT source_epoch FROM deployment.source_dataset WHERE slot=1"
             )
-            self.connection.commit()
+            if not registered or registered[0]["source_epoch"] != self.config["source_epoch"]:
+                raise ContractError("Inventory command source epoch mismatch")
+            prior = self._rows(
+                "SELECT request_hash FROM deployment.inventory_requests WHERE request_id=?",
+                request_id,
+            )
+            if prior:
+                if prior[0]["request_hash"] != request_hash:
+                    raise ContractError("Inventory request ID reused with different payload")
+                db.commit()
+                return
+            for c in commands:
+                if (
+                    type(c["delta"]) is not int
+                    or not c["delta"]
+                    or c["movement_type"] not in {"SALE_ISSUE", "SELLABLE_RETURN", "RECEIPT"}
+                ):
+                    raise ContractError("Invalid stock command")
+                row = self._rows(
+                    "SELECT * FROM dbo.inventory_balance WITH(UPDLOCK,HOLDLOCK) WHERE location_id=? AND product_id=?",
+                    c["location_id"],
+                    c["product_id"],
+                )
+                if not row or row[0]["on_hand_qty"] + c["delta"] < row[0]["reserved_qty"]:
+                    raise ContractError("Unknown inventory key or insufficient available stock")
+                b = row[0]
+                sequence = b["last_movement_seq"] + 1
+                from retail.business_types import instant
+
+                when = instant(c["effective_ts"])
+                db.execute(
+                    "UPDATE dbo.inventory_balance SET on_hand_qty=on_hand_qty+?,last_movement_seq=?,updated_at=? WHERE location_id=? AND product_id=?",
+                    c["delta"],
+                    sequence,
+                    when,
+                    c["location_id"],
+                    c["product_id"],
+                )
+                movement = {
+                    "movement_id": c["movement_id"],
+                    "location_id": c["location_id"],
+                    "product_id": c["product_id"],
+                    "movement_seq": sequence,
+                    "effective_ts": when,
+                    "movement_type": c["movement_type"],
+                    "signed_qty": c["delta"],
+                    "unit_cost": b["unit_cost"],
+                    "created_at": when,
+                }
+                for key in (
+                    "sale_id",
+                    "sale_line_no",
+                    "return_id",
+                    "return_line_no",
+                    "receipt_id",
+                    "receipt_line_no",
+                ):
+                    movement[key] = c.get(key)
+                fields = ",".join("[" + k + "]" for k in movement)
+                db.execute(
+                    f"INSERT dbo.inventory_movement({fields}) VALUES({','.join('?' for _ in movement)})",
+                    *movement.values(),
+                )
+            db.execute(
+                "INSERT deployment.inventory_requests(request_id,request_hash,command_count) VALUES(?,?,?)",
+                request_id,
+                request_hash,
+                len(commands),
+            )
+            db.commit()
         except Exception:
-            self.connection.rollback()
+            db.rollback()
+            raise
+
+    def initialize_inventory(self, balances, start_at, digest):
+        from retail.business_types import instant, stable_id
+
+        db = self.connection
+        try:
+            db.execute("IF @@TRANCOUNT=0 BEGIN TRANSACTION;")
+            registered = self._rows(
+                "SELECT source_epoch,seed_digest FROM deployment.source_dataset WHERE slot=1"
+            )
+            if registered:
+                if registered[0] != {
+                    "source_epoch": self.config["source_epoch"],
+                    "seed_digest": digest,
+                }:
+                    raise ContractError("Inventory already belongs to another seed or epoch")
+                db.commit()
+                return
+            if self._rows("SELECT TOP(1) product_id FROM dbo.inventory_balance"):
+                raise ContractError("Cannot reseed unregistered inventory")
+            for row in balances:
+                b = {**row, "updated_at": instant(row["updated_at"]), "last_movement_seq": 1}
+                fields = ",".join("[" + k + "]" for k in b)
+                db.execute(
+                    f"INSERT dbo.inventory_balance({fields}) VALUES({','.join('?' for _ in b)})",
+                    *b.values(),
+                )
+                db.execute(
+                    "INSERT dbo.inventory_movement(movement_id,location_id,product_id,movement_seq,effective_ts,movement_type,signed_qty,unit_cost,created_at) VALUES(?,?,?,1,?,?,?,?,?)",
+                    stable_id(
+                        "MV-",
+                        "OPENING",
+                        self.config["source_epoch"],
+                        row["location_id"],
+                        row["product_id"],
+                    ),
+                    row["location_id"],
+                    row["product_id"],
+                    instant(start_at),
+                    "OPENING",
+                    row["on_hand_qty"],
+                    row["unit_cost"],
+                    instant(start_at),
+                )
+            db.execute(
+                "INSERT deployment.source_dataset(slot,source_epoch,seed_digest) VALUES(1,?,?)",
+                self.config["source_epoch"],
+                digest,
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
             raise
 
     def cdc_bounds(self, capture_instance):

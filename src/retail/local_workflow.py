@@ -1,6 +1,6 @@
 """One local learning workflow: generate -> inspect -> ingest -> query.
 
-SQL is the operational authority, Delta is real local storage, and local stream
+Python files own retail source records; SQL owns inventory. Delta is real local storage, and local stream
 messages are explicitly transport fixtures until Event Hubs is configured.
 """
 
@@ -159,8 +159,10 @@ def generate(root, config, workflow, run_id, baskets=6, start_at=None, seed=7, l
         business.epoch()
         source.connection.commit()
         if not start_at:
-            latest = source._rows("SELECT MAX(sale_ts) latest FROM dbo.sale_header;")[0]["latest"]
-            source.connection.commit()
+            dates = [
+                instant(r["header"]["sale_ts"]) for r in source.files.snapshot()["sales"].values()
+            ]
+            latest = max(dates) if dates else None
             start_at = (
                 (latest + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
                 if latest

@@ -45,17 +45,22 @@ def main():
     gaps = [b - a for a, b in zip(online_finishes, online_finishes[1:])]
     assert min(gaps) >= 0.1 and max(gaps) - min(gaps) > 0.05
     with connect_source(config) as source:
+        source_state = source.files.snapshot()
         headers = {
-            r["sale_id"]: r
-            for r in source._rows("SELECT sale_id,channel,business_date FROM dbo.sale_header")
-            if r["sale_id"] in ids
+            r["header"]["sale_id"]: {
+                **r["header"],
+                "business_date": __import__("datetime").date.fromisoformat(
+                    r["header"]["business_date"]
+                ),
+            }
+            for r in source_state["sales"].values()
+            if r["header"]["sale_id"] in ids
         }
         source_lines = [
-            r
-            for r in source._rows(
-                "SELECT sale_id,line_no,product_id,fulfillment_location_id,quantity FROM dbo.sale_line"
-            )
-            if r["sale_id"] in ids
+            line
+            for r in source_state["sales"].values()
+            for line in r["lines"]
+            if line["sale_id"] in ids
         ]
         assert (
             len(headers) == len(ids) == tasks["online"]["successes"] + tasks["offline"]["successes"]
@@ -67,12 +72,12 @@ def main():
           WHERE b.on_hand_qty<>COALESCE(m.q,0);""")[0]["n"]
             == 0
         )
-        assert (
-            source._rows("""SELECT COUNT(*) n FROM dbo.loyalty_membership m
-          LEFT JOIN (SELECT membership_id,SUM(points_delta) p FROM dbo.loyalty_ledger GROUP BY membership_id) l
-          ON l.membership_id=m.membership_id WHERE m.points_balance<>COALESCE(l.p,0);""")[0]["n"]
-            == 0
-        )
+        for member in source_state["masters"]["memberships"]:
+            assert member["points_balance"] == sum(
+                r["points_delta"]
+                for r in source_state["loyalty_ledger"]
+                if r["membership_id"] == member["membership_id"]
+            )
     online_expected = {
         (r["sale_id"], r["line_no"])
         for r in source_lines

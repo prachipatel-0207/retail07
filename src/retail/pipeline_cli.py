@@ -13,31 +13,7 @@ from retail.sources import connect_source, load_source_config, wire_value
 
 
 def related_export(source, output):
-    queries = {
-        "products": "SELECT * FROM dbo.product",
-        "locations": "SELECT * FROM dbo.location",
-        "customers": "SELECT * FROM dbo.customer",
-        "memberships": "SELECT * FROM dbo.loyalty_membership",
-        "promotions": "SELECT * FROM dbo.promotion",
-        "promotion_products": "SELECT * FROM dbo.promotion_product",
-        "inventory_policies": "SELECT * FROM dbo.inventory_policy",
-        "suppliers": "SELECT * FROM dbo.supplier",
-        "physical_counts": "SELECT * FROM dbo.physical_count",
-        "loyalty_ledger": "SELECT * FROM dbo.loyalty_ledger",
-        "return_lines": "SELECT l.*,h.customer_id,h.return_location_id,h.return_channel,h.return_ts,h.business_date,h.reason_code,h.status FROM dbo.return_line l JOIN dbo.return_header h ON h.return_id=l.return_id",
-    }
-    source.connection.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;")
-    try:
-        data = {
-            name: [{k: wire_value(v) for k, v in row.items()} for row in source._rows(sql)]
-            for name, sql in queries.items()
-        }
-        result = publish(output, data, {"kind": "SQL_REFERENCE_AND_RELATED_EXPORT"})
-        source.connection.commit()
-        return result
-    except Exception:
-        source.connection.rollback()
-        raise
+    return publish(output, source.files.related(), {"kind": "FILE_REFERENCE_AND_RELATED_EXPORT"})
 
 
 def main(argv=None):

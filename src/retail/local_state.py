@@ -20,6 +20,7 @@ def writer_lock(root, name="writer.lock"):
         "cloud-watch.lock",
         "trial-budget.lock",
         "deployment.lock",
+        "source-files.lock",
     }:
         raise ContractError("Unknown local writer lock")
     path = Path(root) / "state" / name

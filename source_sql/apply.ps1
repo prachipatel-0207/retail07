@@ -1,5 +1,5 @@
 param([string]$Server = 'localhost', [switch]$EnableCdc,
-    [ValidateSet('RetailPS07','RetailPS07Simple','RetailPS07QA','RetailPS07Prod')][string]$Database='RetailPS07')
+    [ValidateSet('RetailPS07','RetailPS07Simple','RetailPS07QA','RetailPS07Prod')][string]$Database='RetailPS07Simple')
 $ErrorActionPreference = 'Stop'
 if ($Database -eq 'RetailPS07Prod') { throw 'PROD database setup is disabled until explicit production approval.' }
 $scripts = @('00_create_database.sql','01_create_source_tables.sql')
@@ -7,7 +7,7 @@ if ($EnableCdc) { $scripts += '02_enable_cdc.sql' }
 $scripts += @('03_verify_schema.sql','04_test_constraints.sql')
 foreach ($script in $scripts) {
     Write-Host "Running $script on $Server / $Database"
-    # Keep the original migration files unchanged; render the explicitly allowed
+    # Render the explicitly allowed
     # project database name into reviewable setup copies. Never accepts arbitrary SQL.
     $setupDirectory = Join-Path $PSScriptRoot "..\data\state\schema-setup\$Database"
     New-Item -ItemType Directory -Force -Path $setupDirectory | Out-Null

@@ -1,3 +1,5 @@
+**Current source architecture (11 December 2026):** [Python/file generation with inventory-only SQL and genuine CDC](docs/INVENTORY_ONLY_SOURCE.md). DEV and QA retain their existing isolated identities and checkpoints.
+
 **Current environments and CI/CD:** [DEV/QA/PROD configuration, QA acceptance and guarded GitHub delivery](docs/ENVIRONMENTS_AND_CICD.md).
 
 **Full automation:** [generation, upload, Bronze and automatic Silver](docs/full_automation.md), started with `flow.ps1 start`.

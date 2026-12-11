@@ -48,13 +48,7 @@ def main():
         assert len(samples) >= 8, "Expected raw JSON event IDs from the native Kafka stream"
         assert final["online_parse_errors"] == 0
         for event_id in samples:
-            assert (
-                sql._rows(
-                    "SELECT COUNT(*) AS n FROM dbo.event_outbox WHERE event_id=? AND published_at IS NOT NULL",
-                    event_id,
-                )[0]["n"]
-                == 1
-            ), event_id
+            assert sql.files.snapshot()["outbox"][event_id]["published_at"] is not None, event_id
     result = {
         "trial": guard,
         "workspace": account["databricks_workspace_name"],

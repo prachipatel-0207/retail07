@@ -4,7 +4,8 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from retail.sources import connect_source, wire_value
+from retail.file_source import FileStore
+from retail.sources import wire_value
 
 
 def handler(config):
@@ -23,14 +24,26 @@ def handler(config):
                 size = int(query.get("page_size", ["100"])[0])
                 if page < 1 or not 1 <= size <= 500:
                     raise ValueError("Invalid page")
-                with connect_source(config) as source:
-                    rows = source._rows(
-                        """SELECT c.*,m.membership_id,m.enrolled_at,m.tier,
-                    m.tier_effective_at,m.points_balance FROM dbo.customer c
-                    LEFT JOIN dbo.loyalty_membership m ON m.customer_id=c.customer_id
-                    ORDER BY c.customer_id OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;""",
-                        (page - 1) * size,
-                        size + 1,
+                state = FileStore(config).snapshot()
+                members = {r["customer_id"]: r for r in state["masters"]["memberships"]}
+                customers = sorted(state["masters"]["customers"], key=lambda r: r["customer_id"])
+                rows = []
+                for c in customers[(page - 1) * size : (page - 1) * size + size + 1]:
+                    m = members.get(c["customer_id"], {})
+                    rows.append(
+                        {
+                            **c,
+                            **{
+                                k: m.get(k)
+                                for k in (
+                                    "membership_id",
+                                    "enrolled_at",
+                                    "tier",
+                                    "tier_effective_at",
+                                    "points_balance",
+                                )
+                            },
+                        }
                     )
                 body = json.dumps(
                     {

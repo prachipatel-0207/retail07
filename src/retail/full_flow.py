@@ -55,10 +55,11 @@ class Transport:
             f"{s}/{hashlib.sha256((p / 'manifest.json').read_bytes()).hexdigest()}" not in ledger
             for s, p in upload_plan(self.data)
         )
-        with connect_source(self.source) as sql:
-            events = sql._rows(
-                "SELECT COUNT(*) n FROM dbo.event_outbox WHERE published_at IS NULL"
-            )[0]["n"]
+        from retail.file_source import FileStore
+
+        events = sum(
+            r["published_at"] is None for r in FileStore(self.source).snapshot()["outbox"].values()
+        )
         return {"files": files, "events": events}
 
     def step(self, now, force=False):

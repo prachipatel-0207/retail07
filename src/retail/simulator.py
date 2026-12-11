@@ -1,4 +1,4 @@
-"""Seeded source purchase generator; all purchases go through atomic SQL business logic."""
+"""Seeded source purchase generator; purchases use a recoverable file journal and atomic SQL inventory commands."""
 
 import random
 from datetime import timedelta
@@ -11,21 +11,12 @@ def simulate(business, run_id, baskets, start_at, seed=7):
     if not 1 <= baskets <= 10000 or not 1 <= len(run_id) <= 40:
         raise ContractError("Use 1–10000 baskets and a run ID of 1–40 characters")
     source = business.source
-    products = [
-        r["product_id"]
-        for r in source._rows(
-            "SELECT product_id FROM dbo.product WHERE is_active=1 ORDER BY product_id"
-        )
-    ]
-    places = source._rows(
-        "SELECT location_id,location_type FROM dbo.location WHERE is_active=1 ORDER BY location_id"
+    products = sorted(p["product_id"] for p in source.files.master("products") if p["is_active"])
+    places = sorted(
+        (p for p in source.files.master("locations") if p["is_active"]),
+        key=lambda p: p["location_id"],
     )
-    customers = [
-        r["customer_id"]
-        for r in source._rows(
-            "SELECT customer_id FROM dbo.customer WHERE is_active=1 ORDER BY customer_id"
-        )
-    ]
+    customers = sorted(p["customer_id"] for p in source.files.master("customers") if p["is_active"])
     stores = [r["location_id"] for r in places if r["location_type"] == "STORE"]
     warehouses = [r["location_id"] for r in places if r["location_type"] == "WAREHOUSE"]
     if not products or not stores or not warehouses:

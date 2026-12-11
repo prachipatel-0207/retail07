@@ -98,25 +98,25 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.now().isoformat(), "2026-11-04T00:00:00+00:00")
 
     def test_out_of_order_purchase_does_not_regress_current_loyalty_tier(self):
-        latest = datetime(2026, 11, 5)
-        source = Mock()
-
-        def select(sql, *args):
-            if "SELECT membership_id,tier,enrolled_at" in sql:
-                return [
-                    {"membership_id": "M1", "tier": "BRONZE", "enrolled_at": datetime(2026, 11, 1)}
-                ]
-            if "MAX(t.event_at)" in sql:
-                return [{"latest": latest}]
-            if "SUM(l.net_amount_ex_tax)" in sql:
-                return [{"value": 6000 if args[-1] >= latest else 1000}]
-            return [{"value": 0}]
-
-        source._rows.side_effect = select
-        RetailBusiness(source, self.config).refresh_tier("C1", datetime(2026, 11, 4))
-        arguments = source.connection.execute.call_args.args
-        self.assertEqual(arguments[1], "SILVER")
-        self.assertEqual(arguments[2], latest)
+        member = {
+            "customer_id": "C1",
+            "membership_id": "M1",
+            "tier": "BRONZE",
+            "enrolled_at": "2026-11-01T00:00:00Z",
+        }
+        state = {
+            "masters": {"memberships": [member]},
+            "returns": [],
+            "sales": {
+                "S1": {
+                    "header": {"customer_id": "C1", "sale_ts": "2026-11-05T00:00:00Z"},
+                    "lines": [{"net_amount_ex_tax": "6000.00"}],
+                }
+            },
+        }
+        RetailBusiness(Mock(), self.config).refresh_tier(state, "C1", datetime(2026, 11, 4))
+        self.assertEqual(member["tier"], "SILVER")
+        self.assertEqual(member["tier_effective_at"], "2026-11-05T00:00:00.000Z")
 
     def test_queue_restart_preserves_offsets_and_rejects_changed_event(self):
         self.assertEqual(self.broker.append("e1", b'{"value":1}'), 0)
@@ -213,7 +213,9 @@ class RuntimeTests(unittest.TestCase):
         )
         runtime = Runtime(self.root, self.config, {}, config, "batch-test")
         source = Mock()
-        source._rows.return_value = [{"business_date": datetime(2026, 11, 3).date()}]
+        source.files.snapshot.return_value = {
+            "sales": {"S1": {"header": {"channel": "STORE", "business_date": "2026-11-03"}}}
+        }
         items = [{"sale_id": "S1", "line_no": 1, "revision": 1}]
         source.store_sale_lines.side_effect = lambda day: list(items)
 

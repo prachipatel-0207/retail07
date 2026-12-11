@@ -22,7 +22,7 @@ from retail.local_state import writer_lock
 from retail.local_workflow import dataset_scope
 from retail.reference_files import split_reference_delivery, transaction_delivery
 from retail.source_delivery import publish_online
-from retail.sources import connect_source, load_source_config
+from retail.sources import load_source_config
 from retail.validation import ContractError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -491,10 +491,15 @@ def main(argv=None, stop_requested=None):
                 else:
                     sender = EntraSender(account, credential)
                     try:
-                        with connect_source(source) as sql:
-                            result = publish_online(
-                                sql, source, args.limit, sender, should_stop=stop_requested
-                            )
+                        from retail.file_source import FileStore
+
+                        result = publish_online(
+                            FileStore(source),
+                            source,
+                            args.limit,
+                            sender,
+                            should_stop=stop_requested,
+                        )
                     finally:
                         sender.close()
     print(json.dumps(result, indent=2))

@@ -5,11 +5,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
 
+from retail.file_source import FileStore
 from retail.reference import generate
 from retail.source_delivery import export_store_batch, sale_event
-from retail.sources import SqlSource
 from retail.validation import ContractError
 
 
@@ -98,35 +97,54 @@ class SaleContextTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "references"):
             sale_event(mismatch, self.config)
 
+    def file_source(self, body, changed_quantity=None):
+        source = FileStore({"database": "RetailPS07QA", **self.config}, root=self.root / "source")
+        header = {
+            k: body[k]
+            for k in (
+                "sale_id",
+                "channel",
+                "selling_location_id",
+                "customer_id",
+                "currency",
+                "sale_ts",
+                "business_date",
+                "status",
+            )
+        }
+        header["line_count"] = body["sale_line_count"]
+        line = {
+            k: v
+            for k, v in self.row.items()
+            if k not in {"source_context", "sku", "sale_line_count", *header}
+        }
+        line["sale_id"] = body["sale_id"]
+        if changed_quantity is not None:
+            line["quantity"] = changed_quantity
+        product = copy.deepcopy(body["source_context"]["product"])
+        product["sku"] = "LATER-MASTER-SKU"
+        source.initialize(
+            {
+                "identity": source.identity,
+                "seed_digest": "seed",
+                "version": 0,
+                "masters": {"products": [product]},
+                "sales": {
+                    body["sale_id"]: {"header": header, "lines": [line], "snapshots": [body]}
+                },
+            }
+        )
+        return source
+
     def test_batch_uses_frozen_snapshot_after_master_sku_change(self):
         body = sale_event(self.row, self.config)
-        current = {k: v for k, v in self.row.items() if k != "source_context"}
-        current["sku"] = "LATER-MASTER-SKU"
-        source = SqlSource(Mock())
-        source._rows = Mock(
-            side_effect=[
-                [],
-                [current],
-                [{"object_id": 123}],
-                [{"sale_id": body["sale_id"], "line_no": 1, "payload_json": json.dumps(body)}],
-            ]
-        )
+        source = self.file_source(body)
         export_store_batch(source, self.config, "2026-11-01", self.root / "batch")
         actual = json.loads((self.root / "batch/store_sale_lines.ndjson").read_text())
         self.assertEqual(actual, body)
 
     def test_snapshot_cannot_hide_a_changed_financial_line(self):
         body = sale_event(self.row, self.config)
-        current = {k: v for k, v in self.row.items() if k != "source_context"}
-        current["quantity"] = 9
-        source = SqlSource(Mock())
-        source._rows = Mock(
-            side_effect=[
-                [],
-                [current],
-                [{"object_id": 123}],
-                [{"sale_id": body["sale_id"], "line_no": 1, "payload_json": json.dumps(body)}],
-            ]
-        )
+        source = self.file_source(body, changed_quantity=9)
         with self.assertRaisesRegex(ContractError, "immutable"):
             source.store_sale_lines("2026-11-01")

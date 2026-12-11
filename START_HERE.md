@@ -1,3 +1,5 @@
+Current source ownership: [inventory-only SQL and Python/files](docs/INVENTORY_ONLY_SOURCE.md). The active SQL databases no longer store sales, customer/product masters, promotions, loyalty, returns or outbox tables.
+
 **Gold KPIs and reporting views:** [Gold guide](docs/gold.md). Once installed, `retail_dev.gold` follows Silver automatically. Query [native views](queries/databricks_gold.sql) or use `run.ps1 query -File queries/12_gold.sql` for local Silver. No separate recurring Gold job is needed.
 
 **Bronze business columns:** sales/CDC/API fields are now queryable directly alongside retained raw payloads and metadata. See [columns and mappings](docs/bronze_table_dictionary.md#additive-business-columns-version-1) and [comparison queries](queries/databricks_bronze.sql). Silver retains typed quality checks and validates extracted-column consistency.

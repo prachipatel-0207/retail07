@@ -90,9 +90,7 @@ def main():
             broker_record(b"\xff", "local-pos-fixture", 0, len(messages), cfg["source_epoch"])
         )
         assert (
-            source._rows("SELECT COUNT(*) n FROM dbo.event_outbox WHERE published_at IS NOT NULL")[
-                0
-            ]["n"]
+            sum(r["published_at"] is not None for r in source.files.snapshot()["outbox"].values())
             == 0
         )
     groups = {"online_sale_events": messages}

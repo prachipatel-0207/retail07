@@ -56,10 +56,15 @@ def main():
             )
         }
         sales = {
-            (r["sale_id"], r["line_no"]): r
-            for r in source._rows(
-                "SELECT l.*,h.channel FROM dbo.sale_line l JOIN dbo.sale_header h ON h.sale_id=l.sale_id"
-            )
+            (line["sale_id"], line["line_no"]): {
+                **line,
+                "channel": sale["header"]["channel"],
+                **{
+                    k: Decimal(line[k]) for k in ("net_amount_ex_tax", "tax_amount", "total_amount")
+                },
+            }
+            for sale in source.files.snapshot()["sales"].values()
+            for line in sale["lines"]
         }
         moves = source._rows(
             "SELECT location_id,product_id,effective_ts,signed_qty FROM dbo.inventory_movement"

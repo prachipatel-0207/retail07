@@ -52,13 +52,9 @@ def main():
             inventory_hash = hashlib.sha256(payload.encode()).hexdigest()
             assert inventory_hash == before["inventory_sha256"], "Transport changed SQL stock"
             for event_id in event_ids:
-                assert (
-                    sql._rows(
-                        "SELECT COUNT(*) AS n FROM dbo.event_outbox WHERE event_id=? AND published_at IS NOT NULL",
-                        event_id,
-                    )[0]["n"]
-                    == 1
-                ), event_id
+                assert sql.files.snapshot()["outbox"][event_id]["published_at"] is not None, (
+                    event_id
+                )
         replay_inserted = 0
         for remote in read_json(cloud / "state/ingested.json", {}):
             _, _, kind, _, digest = remote.split("/")

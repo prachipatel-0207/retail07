@@ -13,7 +13,7 @@ from pathlib import Path
 
 from retail.api_source import fetch_products
 from retail.bronze import broker_record, delivery_records, write_local_delta
-from retail.business import RetailBusiness
+from retail.business import RetailBusiness, instant
 from retail.cdc_pipeline import bootstrap, poll, save_state
 from retail.delivery import json_line, verify
 from retail.local_state import Broker, State, signature, writer_lock
@@ -100,41 +100,32 @@ def atomic_delivery(destination, make):
 
 
 def publish_outbox(config, broker):
-    with connect_source(config) as source:
-        pending = source._rows(
-            """SELECT TOP(1000) o.event_id,o.sale_id,o.sale_line_no,
-            o.payload_json,o.schema_version,h.channel FROM dbo.event_outbox o
-            JOIN dbo.sale_header h ON h.sale_id=o.sale_id
-            WHERE o.published_at IS NULL AND o.event_type='ONLINE_SALE_LINE'
-            AND NOT EXISTS(SELECT 1 FROM deployment.local_outbox_delivery d
-              WHERE d.broker_id=? AND d.event_id=o.event_id)
-            ORDER BY o.occurred_at,o.event_id;""",
-            broker.id,
+    from retail.file_source import FileStore
+
+    files = FileStore(config)
+    snapshot = files.snapshot()
+    receipts = snapshot["local_receipts"].get(broker.id, {})
+    pending = sorted(
+        (
+            r
+            for r in snapshot["outbox"].values()
+            if r["published_at"] is None and r["event_id"] not in receipts
+        ),
+        key=lambda r: (r["occurred_at"], r["event_id"]),
+    )[:1000]
+
+    class Selected:
+        def pending_online_events(self, limit):
+            return pending[:limit]
+
+    events = _pending_online(Selected(), config, 1000)
+    for body in events:
+        offset = broker.append(body["event_id"], json_line(body).strip().encode("utf-8"))
+        files.update_receipts(
+            lambda state, b=body, o=offset: state["local_receipts"]
+            .setdefault(broker.id, {})
+            .update({b["event_id"]: o})
         )
-        source.connection.commit()
-
-        # Reuse the full wire-contract and outbox-parent checks.
-        class Selected:
-            def pending_online_events(self, limit):
-                return pending[:limit]
-
-        events = _pending_online(Selected(), config, 1000)
-        for body in events:
-            offset = broker.append(body["event_id"], json_line(body).strip().encode("utf-8"))
-            # Queue commit happens FIRST. A crash before this receipt simply retries
-            # append with the same event ID and receives the same durable offset.
-            source.connection.execute(
-                """IF NOT EXISTS(SELECT 1 FROM deployment.local_outbox_delivery
-                WHERE broker_id=? AND event_id=?)
-                INSERT deployment.local_outbox_delivery(broker_id,event_id,message_offset)
-                VALUES(?,?,?);""",
-                broker.id,
-                body["event_id"],
-                broker.id,
-                body["event_id"],
-                offset,
-            )
-            source.connection.commit()
     return {"published_local": len(events), "cloud_acknowledgments": 0}
 
 
@@ -248,19 +239,14 @@ class Runtime:
             business = RetailBusiness(source, self.source_config)
             business.setup()
             business.epoch()
-            source.connection.execute("""IF OBJECT_ID('deployment.local_outbox_delivery','U') IS NULL
-                CREATE TABLE deployment.local_outbox_delivery(
-                  broker_id varchar(32) NOT NULL,event_id varchar(80) NOT NULL,message_offset bigint NOT NULL,
-                  delivered_at datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
-                  PRIMARY KEY(broker_id,event_id),FOREIGN KEY(event_id) REFERENCES dbo.event_outbox(event_id));""")
-            source.connection.commit()
             if not self.clock:
                 origin = datetime.now(timezone.utc)
                 if self.settings["clock_rate"] != 1:
-                    latest = source._rows("SELECT MAX(sale_ts) latest FROM dbo.sale_header;")[0][
-                        "latest"
+                    dates = [
+                        instant(r["header"]["sale_ts"])
+                        for r in source.files.snapshot()["sales"].values()
                     ]
-                    source.connection.commit()
+                    latest = max(dates) if dates else None
                     day = (
                         latest.replace(tzinfo=timezone.utc).astimezone(IST).date()
                         if latest
@@ -312,17 +298,28 @@ class Runtime:
             rng = self.random(job, sequence)
             with connect_source(self.source_config) as source:
                 kind = "WAREHOUSE" if job == "online" else "STORE"
-                places = source._rows(
-                    "SELECT location_id FROM dbo.location WHERE is_active=1 AND location_type=? ORDER BY location_id",
-                    kind,
+                places = sorted(
+                    (
+                        r
+                        for r in source.files.master("locations")
+                        if r["is_active"] and r["location_type"] == kind
+                    ),
+                    key=lambda r: r["location_id"],
                 )
                 plan["location"] = rng.choice(places)["location_id"]
-                products = source._rows(
-                    """SELECT p.product_id,b.on_hand_qty-b.reserved_qty available
-                    FROM dbo.product p JOIN dbo.inventory_balance b ON b.product_id=p.product_id
-                    WHERE p.is_active=1 AND b.location_id=? AND b.on_hand_qty>b.reserved_qty ORDER BY p.product_id""",
-                    plan["location"],
-                )
+                active = {
+                    p["product_id"] for p in source.files.master("products") if p["is_active"]
+                }
+                products = [
+                    {
+                        "product_id": b["product_id"],
+                        "available": b["on_hand_qty"] - b["reserved_qty"],
+                    }
+                    for b in source.inventory_rows()
+                    if b["location_id"] == plan["location"]
+                    and b["product_id"] in active
+                    and b["on_hand_qty"] > b["reserved_qty"]
+                ]
                 if not products:
                     raise ContractError("No stock available at the chosen location")
                 selected = rng.sample(products, min(len(products), rng.randint(1, 3)))
@@ -333,8 +330,9 @@ class Runtime:
                     }
                     for p in selected
                 ]
-                customers = source._rows(
-                    "SELECT customer_id FROM dbo.customer WHERE is_active=1 ORDER BY customer_id"
+                customers = sorted(
+                    (c for c in source.files.master("customers") if c["is_active"]),
+                    key=lambda r: r["customer_id"],
                 )
                 plan["customer_id"] = (
                     rng.choice(customers)["customer_id"]
@@ -352,13 +350,11 @@ class Runtime:
         exported = []
         with connect_source(self.source_config) as source:
             days = {
-                r["business_date"].isoformat()
-                for r in source._rows(
-                    "SELECT DISTINCT business_date FROM dbo.sale_header WHERE channel='STORE' AND business_date<=?",
-                    cutoff,
-                )
+                r["header"]["business_date"]
+                for r in source.files.snapshot()["sales"].values()
+                if r["header"]["channel"] == "STORE"
+                and r["header"]["business_date"] <= cutoff.isoformat()
             }
-            source.connection.commit()
             days.add(cutoff.isoformat())  # Publish an explicit empty day when there are no sales.
             for day in sorted(days):
                 lines = source.store_sale_lines(day)

@@ -1,3 +1,5 @@
+Source update, 11 December 2026: non-inventory generation now uses [environment-specific Python/file source stores](INVENTORY_ONLY_SOURCE.md). The existing local runner keeps these under RETAIL_DATA_HOME; source migration is completed separately from a code push. Native Bronze/Silver wire contracts and environment checkpoints are preserved. The current CD workflow still deploys DEV definitions without an automatic DEV data test; the separately discussed native DEV acceptance gate is not claimed implemented.
+
 # DEV, QA and PROD: configuration and delivery
 
 The same code runs with an explicit environment. DEV's existing paths and source epoch are preserved. QA has its own small dataset. PROD has configuration and a GitHub approval environment, but provisioning and execution are blocked until a separate production rollout is approved.
