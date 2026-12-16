@@ -53,7 +53,7 @@ The QA seed has eight public cached products, two stores, one warehouse, twenty 
 
 Repository: https://github.com/prachipatel-0207/retail07
 
-1. Pushes to main and pull requests run `local-foundation-ci`: lint, formatting, offline tests, wheel build and reference validation on standard GitHub Ubuntu/Windows runners. These checks have no Azure credentials and start no Azure jobs. Hosted CI runs only while this repository is public. No persistent Actions cache or uploaded artifacts are created.
+1. Pushes to main and pull requests run `local-foundation-ci`: lint, formatting, offline tests, wheel build and reference validation on a standard GitHub Windows runner. These checks have no Azure credentials and start no Azure jobs. Hosted CI runs only while this repository is public. No persistent Actions cache or uploaded artifacts are created.
 2. Manually run `promote-dev-to-qa` on main. The local `retail07-kenexai` Windows runner uses its existing Azure CLI sign-in and Windows SQL identity. No Azure secret or personal access token is stored in the repository.
 3. The DEV job tests the checked-out commit and builds one wheel into `data/ci/releases/<commit>-<run-id>`. Its SHA-256 manifest is checked before deployment. DEV job definitions are updated, preserving the existing bundle path and IDs. This stage does not generate DEV transactions or run a DEV data test.
 4. GitHub waits for the repository owner's QA environment approval. After approval, QA deploys that identical wheel, runs the bounded five-start four-source test, verifies reconciliation and installs/validates Gold with one additional start. A failure stops promotion.
