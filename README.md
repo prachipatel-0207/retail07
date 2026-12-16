@@ -71,10 +71,10 @@ The prior shared-source data tree is archived separately; its cursor is retained
 historical evidence. The active workflow uses a fresh CDC cursor.
 
 Azure artifacts remain in databricks.yml and resources/. Four ingestion tasks and
-DEV/QA/PROD targets are defined. DEV and QA use the existing ps07retail workspace
+DEV/QA/PROD targets are deployed in the existing ps07retail workspace
 with separate catalogs, ADLS prefixes, SQL source databases, stream topics and
-checkpoints. PROD remains configuration only and is blocked pending a separately
-approved rollout. See docs/ENVIRONMENTS_AND_CICD.md for native ingestion and delivery.
+checkpoints. QA and PROD passed acceptance for the same 0.10.0 wheel on 16 December 2026.
+See docs/PROD_ROLLOUT.md for evidence and guarded QA-to-PROD promotion.
 The earlier local cloud bridge remains available for separate verification.
 
 The default DEV source identity is retail-simple-v1; QA uses retail-qa-v1. The previous shared-source data tree

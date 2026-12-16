@@ -1,12 +1,12 @@
-Current PROD update, 16 December 2026: [PROD_ROLLOUT.md](PROD_ROLLOUT.md) documents the implemented QA-bound PROD promotion path. Initial live setup/acceptance is pending SQL Server Agent startup; earlier statements below describe the previously blocked rollout.
+Current PROD update, 16 December 2026: PROD is deployed and QA/PROD acceptance passed for the same 0.10.0 wheel. [PROD_ROLLOUT.md](PROD_ROLLOUT.md) contains locations, evidence and the approved QA-to-PROD workflow. Twelve cloud starts were used; no billing settings were changed.
 
 Source update, 11 December 2026: non-inventory generation now uses [environment-specific Python/file source stores](INVENTORY_ONLY_SOURCE.md). The existing local runner keeps these under RETAIL_DATA_HOME; source migration is completed separately from a code push. Native Bronze/Silver wire contracts and environment checkpoints are preserved. The current CD workflow still deploys DEV definitions without an automatic DEV data test; the separately discussed native DEV acceptance gate is not claimed implemented.
 
 # DEV, QA and PROD: configuration and delivery
 
-The same code runs with an explicit environment. DEV's existing paths and source epoch are preserved. QA has its own small dataset. PROD has configuration and a GitHub approval environment, but provisioning and execution are blocked until a separate production rollout is approved.
+The same code runs with an explicit environment. DEV's existing paths and source epoch are preserved. QA and PROD have independent source datasets and deployed catalogs/jobs. PROD operations require an approved, immutable QA-accepted release.
 
-| Boundary | DEV | QA | PROD (prepared only) |
+| Boundary | DEV | QA | PROD |
 |---|---|---|---|
 | Local SQL database | RetailPS07Simple | RetailPS07QA | RetailPS07Prod |
 | Source epoch | retail-simple-v1 | retail-qa-v1 | retail-prod-v1 |
@@ -59,7 +59,7 @@ Repository: https://github.com/prachipatel-0207/retail07
 2. Manually run `promote-dev-to-qa` on main. The local `retail07-kenexai` Windows runner uses its existing Azure CLI sign-in and Windows SQL identity. No Azure secret or personal access token is stored in the repository.
 3. The DEV job tests the checked-out commit and builds one wheel into `data/ci/releases/<commit>-<run-id>`. Its SHA-256 manifest is checked before deployment. DEV job definitions are updated, preserving the existing bundle path and IDs. This stage does not generate DEV transactions or run a DEV data test.
 4. GitHub waits for the repository owner's QA environment approval. After approval, QA deploys that identical wheel, runs the bounded five-start four-source test, verifies reconciliation and installs/validates Gold with one additional start. A failure stops promotion.
-5. PROD is configured and approval-gated, but has no active deployment job. Production source provisioning and acceptance are the next separately approved stage. No PROD resources or recurring jobs are created now.
+5. Select `promote_prod=true` to continue to the protected PROD stage after QA; GitHub waits for PROD environment approval. Alternatively use `promote-qa-to-prod` with an existing QA-accepted immutable release folder. PROD deploys that exact wheel, uses separate sources/checkpoints, and runs four-source, Silver and Gold acceptance (six starts). The combined QA/PROD workflow requires twelve remaining daily starts. No recurring cloud jobs are enabled. See [PROD_ROLLOUT.md](PROD_ROLLOUT.md) for release binding and completed initial rollout evidence.
 
 To listen for approved deployments, keep this local command running:
 

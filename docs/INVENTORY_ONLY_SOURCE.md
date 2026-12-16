@@ -1,6 +1,8 @@
 # Inventory-only SQL source and Python/file generators
 
-Current architecture, 11 December 2026:
+Current update, 16 December 2026: DEV, QA and PROD use independent Python/file sources and inventory-only SQL databases. Fresh `RetailPS07Prod` has twenty-four stock keys and passed native four-source, Silver and Gold acceptance; no QA transactions or inventory balances were copied. The retirement counts below describe the earlier DEV/QA migration, not fresh PROD setup. See [PROD_ROLLOUT.md](PROD_ROLLOUT.md) for evidence.
+
+Source architecture introduced 11 December 2026:
 
 ```text
 Python/file retail source

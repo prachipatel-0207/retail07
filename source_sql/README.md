@@ -1,6 +1,6 @@
 # Inventory-only SQL Server source
 
-The active databases are `RetailPS07Simple` (DEV) and `RetailPS07QA` (QA). Python/file stores own sales, customers, products, promotions, loyalty, returns, orders, counts and the online outbox. SQL owns current stock, immutable movements and genuine CDC.
+The active databases are `RetailPS07Simple` (DEV), `RetailPS07QA` (QA) and `RetailPS07Prod` (PROD). Python/file stores own sales, customers, products, promotions, loyalty, returns, orders, counts and the online outbox. SQL owns current stock, immutable movements and genuine CDC.
 
 Run from the project with an explicit database:
 
@@ -9,7 +9,7 @@ Run from the project with an explicit database:
 .\source_sql\apply.ps1 -Database RetailPS07QA -EnableCdc
 ```
 
-The default is DEV. PROD setup is blocked. The historical `RetailPS07` database is retained separately and was not migrated.
+The default is DEV. PROD is deployed; future PROD schema setup requires an approved QA-accepted release passed with `-ApprovedProdRelease <release-folder>`. Use the guarded promotion flow in [PROD_ROLLOUT.md](../docs/PROD_ROLLOUT.md). The historical `RetailPS07` database is retained separately and was not migrated.
 
 Application tables:
 

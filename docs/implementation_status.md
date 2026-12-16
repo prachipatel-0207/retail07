@@ -1,4 +1,12 @@
-# Current inventory-only source delivery - 11 December 2026
+# Current PROD delivery - 16 December 2026
+
+PROD is deployed with independent SQL inventory/CDC, file sources, ADLS prefixes, Event Hub, catalog and five jobs. QA and PROD accepted the same immutable 0.10.0 wheel: ten source checks and twelve Gold checks passed in each environment. PROD has five sale lines, twenty-four stock balances, twenty-nine inventory movements and fourteen Gold views. All 183 unit tests and Windows CI passed. The bounded rollout used twelve cloud starts. Final isolation and FreeTrial / spending-limit-On checks passed; no billing settings changed. See [PROD_ROLLOUT.md](PROD_ROLLOUT.md) for locations and receipts.
+
+The dated sections below describe historical delivery checkpoints.
+
+---
+
+# Historical inventory-only source delivery - 11 December 2026
 
 DEV (`RetailPS07Simple`) and QA (`RetailPS07QA`) now retain only the two inventory business tables plus four inventory/CDC support tables. Nineteen retail tables and four obsolete support tables per database were archived and retired with inventory hashes preserved. Python JSON files own master data, denormalized sales, loyalty and the online outbox. SQL-managed CDC objects and the historical `RetailPS07` database remain.
 

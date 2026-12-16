@@ -1,6 +1,6 @@
 # PROD implementation and approved QA-to-PROD promotion
 
-Status, 16 December 2026: PROD code and workflow support are implemented and locally tested. Initial native rollout is pending SQL Server Agent startup and fresh acceptance of the exact 0.10.0 release. Do not describe PROD as deployed until `prod-rollout.json` reports PASS. The existing user identity remains in use; a service principal is optional follow-up work.
+Status, 16 December 2026: PROD is deployed and acceptance is PASS. The identical 0.10.0 wheel passed all ten source checks and all twelve Gold checks in both QA and PROD. The completed bounded rollout used twelve cloud starts; do not rerun or increase/reset the daily cap. All 183 local tests and GitHub CI passed. The existing user identity remains in use; a service principal is optional follow-up work.
 
 ## Isolation
 
@@ -55,3 +55,20 @@ Accepted results are saved to each environment's `state/databricks/release-valid
 If interrupted, inspect saved run IDs first. The existing sealed-cohort resume path reuses completed input delivery and active jobs instead of generating another test. Do not erase SQL data, source state or checkpoints to retry.
 
 To revert code, review data-contract compatibility and promote a previous QA-accepted immutable wheel through the same approval/budget path. This does not reset source data or restore old table contents. No automatic destructive rollback is performed.
+
+## Completed initial rollout: 16 December 2026
+
+The initial rollout used the explicitly authorized local CLI, not a GitHub workflow dispatch. Code commit `b14b339344573b6a06489bd6a2a22411aabb2b08` passed [Windows CI](https://github.com/prachipatel-0207/retail07/actions/runs/49733835591). Wheel SHA-256: `f3d92be1870a5d73748b64819c118c2a5ffe357c51aed0e83bf710a09d20a68f`.
+
+PROD contains two generated purchases, five accepted sale lines, twenty-four current inventory balances, twenty-nine inventory movements, fourteen Gold views and zero quarantined records in this valid-data test. QA has eighty-one accepted sale lines including its retained history. PROD setup preserved DEV source/inventory state and QA source/inventory state as captured after QA acceptance.
+
+Refresh SSMS Databases to see `RetailPS07Prod`. In ADLS inspect `landing/retail/prod/`, with separate `retail/prod/` prefixes in `lakehouse` and `checkpoints`. In Databricks use catalog `retail_prod` and the five `*-prod` jobs. The stream uses `pos-prod` / `bronze-prod`.
+
+Evidence:
+
+- `data/environments/prod/state/prod-rollout.json`: PASS.
+- `data/environments/{qa,prod}/state/databricks/release-validation.json`: PASS for 0.10.0.
+- `data/environments/prod/preview/cloud-test.sql`: queries with actual test identifiers.
+- Persistent immutable CI release: `data/ci/releases/b14b339344573b6a06489bd6a2a22411aabb2b08-49733835591`, including both acceptance receipts. This folder name is the `existing_release` input for standalone promotion; initial PROD promotion is already complete.
+
+All bounded runs finished. Final read-only audit verified FreeTrial / Enabled / spending limit On, existing Event Hubs Standard capacity 1, environment isolation and twelve recorded cloud starts. Billing settings were unchanged. The Windows self-hosted runner was offline at the final check; start it before a future GitHub CD dispatch. No recurring cloud execution was enabled.
