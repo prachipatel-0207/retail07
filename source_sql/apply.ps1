@@ -1,7 +1,11 @@
 param([string]$Server = 'localhost', [switch]$EnableCdc,
-    [ValidateSet('RetailPS07','RetailPS07Simple','RetailPS07QA','RetailPS07Prod')][string]$Database='RetailPS07Simple')
+    [ValidateSet('RetailPS07','RetailPS07Simple','RetailPS07QA','RetailPS07Prod')][string]$Database='RetailPS07Simple', [string]$ApprovedProdRelease='')
 $ErrorActionPreference = 'Stop'
-if ($Database -eq 'RetailPS07Prod') { throw 'PROD database setup is disabled until explicit production approval.' }
+if ($Database -eq 'RetailPS07Prod') {
+    if (-not $ApprovedProdRelease) { throw 'PROD schema setup requires an approved QA release.' }
+    & (Join-Path $PSScriptRoot '..\.venv\Scripts\python.exe') -m retail.production check --release $ApprovedProdRelease
+    if ($LASTEXITCODE -ne 0) { throw 'PROD release approval verification failed.' }
+}
 $scripts = @('00_create_database.sql','01_create_source_tables.sql')
 if ($EnableCdc) { $scripts += '02_enable_cdc.sql' }
 $scripts += @('03_verify_schema.sql','04_test_constraints.sql')

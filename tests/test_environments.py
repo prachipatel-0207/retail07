@@ -72,8 +72,9 @@ class EnvironmentTests(unittest.TestCase):
 
         from retail.databricks_deploy import Workspace
 
-        workspace = SimpleNamespace(target="prod", account=load_account("prod"))
-        with self.assertRaises(ContractError):
-            Workspace.configure(workspace)
-        with self.assertRaises(ContractError):
-            Workspace.deploy(workspace)
+        with tempfile.TemporaryDirectory() as d, patch.dict("os.environ", {"RETAIL_DATA_HOME": d}):
+            workspace = SimpleNamespace(target="prod", account=load_account("prod"))
+            with self.assertRaises(ContractError):
+                Workspace.configure(workspace)
+            with self.assertRaises(ContractError):
+                Workspace.deploy(workspace)

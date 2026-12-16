@@ -1,3 +1,5 @@
+Current PROD update, 16 December 2026: [PROD_ROLLOUT.md](PROD_ROLLOUT.md) documents the implemented QA-bound PROD promotion path. Initial live setup/acceptance is pending SQL Server Agent startup; earlier statements below describe the previously blocked rollout.
+
 Source update, 11 December 2026: non-inventory generation now uses [environment-specific Python/file source stores](INVENTORY_ONLY_SOURCE.md). The existing local runner keeps these under RETAIL_DATA_HOME; source migration is completed separately from a code push. Native Bronze/Silver wire contracts and environment checkpoints are preserved. The current CD workflow still deploys DEV definitions without an automatic DEV data test; the separately discussed native DEV acceptance gate is not claimed implemented.
 
 # DEV, QA and PROD: configuration and delivery
@@ -35,7 +37,7 @@ A test creates an online purchase, an offline purchase, an explicitly labelled d
 
 Open the `retail_qa` catalog in Databricks to query QA. Use `retail_dev` for DEV. Master data stays in the selected ADLS reference folder; there are no separate master Bronze tables. Gold views calculate from the selected Silver publication.
 
-Continuous generation runs only while the local flow process is running. Source cadences and Bronze minimum cadences are unchanged: random online 5–20 seconds, offline 30–90 seconds, daily closed-day batch export at 00:05 India time, CDC polling every 5 seconds, loyalty API every 300 seconds and cached public product replay daily. Cloud jobs are finite and coalesced to conserve credits. Silver runs after required Bronze inputs succeed, rather than on its own independent timer. Gold views use the current Silver publication after their one-time installation.
+Continuous generation runs only while the local flow process is running. Source cadences and Bronze minimum cadences are unchanged: random online 5â€“20 seconds, offline 30â€“90 seconds, daily closed-day batch export at 00:05 India time, CDC polling every 5 seconds, loyalty API every 300 seconds and cached public product replay daily. Cloud jobs are finite and coalesced to conserve credits. Silver runs after required Bronze inputs succeed, rather than on its own independent timer. Gold views use the current Silver publication after their one-time installation.
 
 ## QA bootstrap
 
@@ -93,7 +95,7 @@ If the PC sleeps or loses networking after cloud jobs were submitted, inspect th
 
 For a fully generated and uploaded QA test, run the manual promotion workflow with `existing_release` set to the original folder name from `data/ci/releases`. The workflow verifies the same wheel, reuses its DEV deployment and waits for QA approval. QA then acknowledges the already-submitted Silver cohort and finishes Gold. It does not regenerate purchases or rerun Bronze. A failed data run or incomplete upload requires explicit investigation; recovery does not conceal it. The release receipt records the original artifact commit, even when a newer controller performs recovery.
 
-## Verified QA data checkpoint � 8 December 2026
+## Verified QA data checkpoint — 8 December 2026
 
 All four Bronze jobs and Silver succeeded. Ten source-verification checks passed, including inventory matching SQL and both purchases matching across Bronze, Silver and native CDC. QA has ten distinct sales lines (six offline and four online), twenty-four current inventory balances and zero quarantined records in this valid-data test. The inventory CDC capture includes insert and update before/after operation codes 2, 3 and 4.
 

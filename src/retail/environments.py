@@ -139,7 +139,7 @@ def reserve(root, day, env, limit=12):
 
 
 def require_execution(account):
-    if name(account) == "prod" and not account.get("_prod_approved"):
-        raise ContractError(
-            "PROD mutations are disabled until explicit production rollout approval"
-        )
+    if name(account) == "prod":
+        from retail.production import require_approval
+
+        require_approval(account)

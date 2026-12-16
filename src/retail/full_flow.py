@@ -285,10 +285,9 @@ def preflight(workspace):
         raise ContractError(
             "Bronze column migration/validation is in progress; no generation started"
         )
-    if workspace.account.get("environment") == "prod" and not workspace.account.get(
-        "_prod_approved"
-    ):
-        raise ContractError("PROD execution requires explicit approved promotion")
+    from retail.environments import require_execution
+
+    require_execution(workspace.account)
     source = load_source_config(source_path(ROOT, workspace.account))
     if source["source_epoch"] != workspace.account["source_epoch"]:
         raise ContractError("Source and cloud epochs differ")

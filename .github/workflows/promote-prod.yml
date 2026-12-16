@@ -1,0 +1,38 @@
+name: promote-qa-to-prod
+on:
+  workflow_dispatch:
+    inputs:
+      existing_release:
+        description: 'QA-accepted local release folder: commitSHA-runID'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: retail-trial-promotion
+  cancel-in-progress: false
+jobs:
+  prod:
+    if: github.ref == 'refs/heads/main' && github.repository == 'prachipatel-0207/retail07' && github.actor == 'prachipatel-0207'
+    environment: prod
+    runs-on: [self-hosted, Windows, retail-local]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare and promote the exact accepted release
+        shell: pwsh
+        env:
+          EXISTING_RELEASE: ${{ inputs.existing_release }}
+          RETAIL_DATA_HOME: C:\Projects\retail-platform\data
+          RETAIL_PROMOTION_ENV: prod
+        run: |
+          if ($env:EXISTING_RELEASE -notmatch '^[a-f0-9]{40}-[0-9]+$') { throw 'Invalid release folder name' }
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-bronze.txt -r requirements-sources.txt
+          .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
+          $release = Join-Path 'C:\Projects\retail-platform\data\ci\releases' $env:EXISTING_RELEASE
+          .\.venv\Scripts\python.exe -m retail.production promote --release $release --reason 'Approved QA-to-PROD promotion of existing release'
+          if ($LASTEXITCODE -ne 0) { throw 'PROD acceptance failed; inspect saved runs before retrying' }

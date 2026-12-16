@@ -94,3 +94,5 @@ does not change SQL inventory or Bronze. It publishes typed Delta tables atomica
 ## DEV, QA and PROD
 
 Environment boundaries, QA commands and CI/CD are documented in [ENVIRONMENTS_AND_CICD.md](docs/ENVIRONMENTS_AND_CICD.md). All cloud commands stay on the existing protected Free Trial.
+
+PROD setup and approved QA-to-PROD delivery: [PROD_ROLLOUT.md](docs/PROD_ROLLOUT.md).

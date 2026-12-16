@@ -59,13 +59,17 @@ def resume_test(workspace, flow, timeout=2400):
     raise ContractError("Resume timed out; existing cloud run was not resubmitted")
 
 
-def accept_qa(release):
+def accept_environment(release, environment="qa"):
+    if environment not in {"qa", "prod"}:
+        raise ContractError("Release acceptance supports QA or PROD only")
     manifest, _ = verify(release)
-    workspace = Workspace(load_account("qa"))
-    dev = Workspace(load_account("dev"))
+    workspace = Workspace(load_account(environment))
+    dev = Workspace(load_account("dev" if environment == "qa" else "qa"))
     prior = read_json(dev.state / "release.json", {})
     if prior.get("sha256") != manifest["sha256"]:
-        raise ContractError("Deploy this exact release to DEV before promoting to QA")
+        raise ContractError(
+            "Deploy this exact release to the preceding environment before promotion"
+        )
     protected_trial(workspace.account)
     current = read_json(workspace.state / "release.json", {})
     previous_flow = read_json(data_root(PROJECT, workspace.account) / "state/full-flow.json", {})
@@ -77,7 +81,7 @@ def accept_qa(release):
     )
     if remaining(PROJECT, india_day()) < (1 if resumable else 6):
         raise ContractError(
-            "QA acceptance requires six remaining shared trial starts before generation"
+            f"{environment.upper()} acceptance requires six remaining shared trial starts before generation"
         )
     if resumable:
         flow = resume_test(workspace, previous_flow)
@@ -85,7 +89,9 @@ def accept_qa(release):
         workspace.deploy(release)
         flow = run(workspace, duration=30, max_starts=5, drain_seconds=3600, test_sources=True)
     if flow.get("status") != "COMPLETE":
-        raise ContractError("QA four-source flow did not complete: " + str(flow.get("status")))
+        raise ContractError(
+            environment.upper() + " four-source flow did not complete: " + str(flow.get("status"))
+        )
     checks = verify_test(workspace)
     gold = read_json(workspace.state / "last-gold-run.json", {})
     prior_gold = workspace.reports().get("gold", {})
@@ -104,7 +110,7 @@ def accept_qa(release):
         raise ContractError("Gold validation did not pass against the accepted Silver publication")
     result = {
         "status": "PASS",
-        "environment": "qa",
+        "environment": environment,
         "release": manifest,
         "four_sources": checks,
         "gold_run_id": gold["run_id"],
@@ -112,7 +118,54 @@ def accept_qa(release):
     }
     save_state(workspace.state / "release-validation.json", result)
     # This remains local; no persistent paid Actions artifact storage is needed.
-    save_state(Path(release) / "qa-validation.json", result)
+    save_state(Path(release) / f"{environment}-validation.json", result)
+    return result
+
+
+def accept_qa(release):
+    return accept_environment(release, "qa")
+
+
+def accept_prod(release, reason):
+    """Promote only a QA-accepted wheel, then use six bounded starts at most."""
+    import subprocess
+
+    from retail.environment_setup import configure_cloud, prepare
+    from retail.environments import source_path
+    from retail.production import approve, qa_acceptance
+    from retail.sources import connect_source, load_source_config
+
+    account = load_account("prod")
+    protected_trial(account)
+    qa_acceptance(release)
+    if remaining(PROJECT, india_day()) < 6:
+        raise ContractError("PROD acceptance requires six remaining shared trial starts")
+    with connect_source(load_source_config(source_path(PROJECT, load_account("dev")))) as source:
+        services = source._rows(
+            "SELECT status_desc FROM sys.dm_server_services WHERE servicename LIKE 'SQL Server Agent%'"
+        )
+        if not services or services[0]["status_desc"] != "Running":
+            raise ContractError("Start local SQLSERVERAGENT before PROD setup/acceptance")
+    approve(release, reason)
+    subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-File",
+            str(PROJECT / "source_sql/apply.ps1"),
+            "-Database",
+            "RetailPS07Prod",
+            "-EnableCdc",
+            "-ApprovedProdRelease",
+            str(Path(release).resolve()),
+        ],
+        cwd=PROJECT,
+        check=True,
+    )
+    prepare("prod")
+    configure_cloud("prod")
+    result = accept_environment(release, "prod")
+    save_state(data_root(PROJECT, account) / "state/prod-rollout.json", result)
     return result
 
 

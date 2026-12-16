@@ -79,10 +79,9 @@ class Workspace:
         return self.cli(*arguments)
 
     def configure(self):
-        if self.target == "prod" and not self.account.get("_prod_approved"):
-            raise ContractError(
-                "PROD provisioning requires an approved QA release and explicit production approval"
-            )
+        from retail.environments import require_execution
+
+        require_execution(self.account)
         account = self.account
         existing = self.api("get", "/api/2.1/unity-catalog/external-locations")
         locations = {x["name"]: x for x in existing.get("external_locations", [])}
@@ -163,8 +162,9 @@ class Workspace:
         return ",".join(k + "=" + v for k, v in values.items())
 
     def deploy(self, release=None):
-        if self.target == "prod" and not self.account.get("_prod_approved"):
-            raise ContractError("PROD deployment requires explicit approved production promotion")
+        from retail.environments import require_execution
+
+        require_execution(self.account)
         from retail.environments import home
         from retail.local_state import writer_lock
 
@@ -172,16 +172,19 @@ class Workspace:
             return self._deploy(release)
 
     def _deploy(self, release=None):
-        if self.target == "prod" and not self.account.get("_prod_approved"):
-            raise ContractError(
-                "PROD deployment requires an approved QA release and explicit production approval"
-            )
+        from retail.environments import require_execution
+
+        require_execution(self.account)
         from retail.release import verify
 
         release = release or os.environ.get("RETAIL_RELEASE_DIR")
         if not release:
             raise ContractError("Build a release first and provide --release PATH")
         manifest, _ = verify(release)
+        if self.target == "prod":
+            from retail.production import require_approval
+
+            require_approval(self.account, release)
         self.env["RETAIL_RELEASE_DIR"] = str(__import__("pathlib").Path(release).resolve())
         variables = self.variables()
         self.cli("bundle", "validate", "-t", self.target, "--var", variables)

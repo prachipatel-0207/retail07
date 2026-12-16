@@ -432,16 +432,19 @@ def main(argv=None):
     from retail.environments import PROJECT, data_root, load_account, source_path
 
     account = load_account(args.environment, PROJECT)
-    if args.environment == "prod":
-        raise ContractError(
-            "PROD local generation is disabled until an approved production rollout"
-        )
+    from retail.environments import require_execution
+
+    require_execution(account)
     args.root = args.root or str(data_root(PROJECT, account))
     args.config = args.config or str(source_path(PROJECT, account))
     args.workflow = args.workflow or str(
         PROJECT
         / "conf"
-        / ("workflow.local.json" if args.environment == "dev" else "workflow.qa.json")
+        / (
+            "workflow.local.json"
+            if args.environment == "dev"
+            else f"workflow.{args.environment}.json"
+        )
     )
     try:
         config = load_source_config(args.config)

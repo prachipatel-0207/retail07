@@ -2,6 +2,11 @@ name: promote-dev-to-qa
 on:
   workflow_dispatch:
     inputs:
+      promote_prod:
+        description: 'After QA acceptance, request the protected PROD approval stage'
+        required: false
+        type: boolean
+        default: false
       existing_release:
         description: 'Optional existing local release folder name to recover an interrupted QA test'
         required: false
@@ -30,6 +35,14 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-bronze.txt -r requirements-sources.txt
           .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
           if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
+      - name: Check shared trial start budget
+        shell: pwsh
+        env:
+          RETAIL_DATA_HOME: C:\Projects\retail-platform\data
+          PROMOTE_PROD: ${{ inputs.promote_prod }}
+        run: |
+          .\.venv\Scripts\python.exe -c "import os; from retail.environments import PROJECT,remaining; from retail.full_flow import india_day; need=12 if os.environ.get('PROMOTE_PROD')=='true' else 6; assert remaining(PROJECT,india_day())>=need, 'Insufficient shared trial starts: use separate QA-to-PROD promotion on another day'"
+          if ($LASTEXITCODE -ne 0) { throw 'Shared trial budget is insufficient' }
       - name: Validate and build the immutable release
         id: build
         env:
@@ -81,5 +94,28 @@ jobs:
           # Same commit and immutable local release built by the DEV job.
           .\.venv\Scripts\python.exe -m retail.ci_delivery --release '${{ needs.dev.outputs.release }}'
           if ($LASTEXITCODE -ne 0) { throw 'QA release acceptance failed' }
-      # PROD remains deliberately blocked in code; approve its rollout separately
-      # after QA acceptance, source setup and production ownership are agreed.
+  prod:
+    needs: [dev, qa]
+    if: inputs.promote_prod
+    environment: prod
+    runs-on: [self-hosted, Windows, retail-local]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare Python
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-bronze.txt -r requirements-sources.txt
+          .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw 'Python setup failed' }
+      - name: Promote the QA-accepted wheel and validate isolated PROD
+        shell: pwsh
+        env:
+          RETAIL_DATA_HOME: C:\Projects\retail-platform\data
+          RETAIL_PROMOTION_ENV: prod
+        run: |
+          .\.venv\Scripts\python.exe -m retail.production promote --release '${{ needs.dev.outputs.release }}' --reason 'Approved GitHub PROD environment promotion'
+          if ($LASTEXITCODE -ne 0) { throw 'PROD acceptance failed; inspect saved runs before retrying' }

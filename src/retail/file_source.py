@@ -36,9 +36,11 @@ def atomic_json(path, value):
 def source_root(config):
     env = next((e for e, db in DATABASES.items() if db == config["database"]), None)
     if env is None:
-        raise ContractError("File sources require an explicitly isolated DEV or QA database")
+        raise ContractError("File sources require an explicitly isolated project database")
     if env == "prod":
-        raise ContractError("PROD source mutation is disabled")
+        from retail.environments import load_account, require_execution
+
+        require_execution(load_account("prod"))
     return data_root(PROJECT, {"environment": env}) / "source"
 
 
